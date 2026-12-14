@@ -17,6 +17,9 @@ dialog{border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 60px #2
 @media(max-width:920px){.workspace{grid-template-columns:205px minmax(0,1fr);height:auto}.library{height:calc(100vh - 64px);position:sticky;top:0;grid-row:1/3}.center{height:calc(100vh - 64px);min-height:700px}.inspector{grid-column:2;border-top:1px solid var(--line);overflow:visible}.dataset{display:none}.topbar .brand{flex:1}.optional{display:none}.figures.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:580px){.topbar{height:auto;min-height:64px;flex-wrap:wrap;padding:11px;gap:7px}.topbar .brand{flex-basis:calc(100% - 105px)}.workspace{display:flex;flex-direction:column}.library{position:static;height:320px;flex-shrink:0}.library-head{padding:10px 12px 5px}.library-head select{margin:4px 0 7px}.library-list{display:grid;grid-template-columns:1fr 1fr;gap:0 5px}.library-bottom{display:none}.library-options select{width:49%;margin:0}.library-actions{padding-bottom:4px}.tabs{margin-top:3px}.center{height:870px;min-height:0}.inspector{padding:17px}.scan-value{font-size:11px}.figure-head{flex-wrap:wrap}.point-track{flex-wrap:wrap}.point-track input{flex-basis:90px}.key-hint{font-size:9px}.navigation select{max-width:165px}}
 #source-info .source-facts{margin:8px 0;font-size:12px}#source-info .source-facts>div{display:grid;grid-template-columns:minmax(110px,36%) minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}#source-info dt{color:var(--muted);overflow-wrap:anywhere}#source-info dd{margin:0;overflow-wrap:anywhere}#source-info h3{margin:18px 0 8px;font-size:14px}
+body[data-results-home=true] #diagram-view,body[data-results-home=true] #diagram-toggle{display:none!important}.diagram-conditions{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 16px;padding:12px 0;border-block:1px solid var(--line);font-size:12px;line-height:1.5;overflow-wrap:anywhere}.diagram-conditions strong{font-weight:600}.diagram-conditions span{color:var(--muted)}.diagram-readout-options{display:grid;gap:8px;margin:12px 0}.diagram-readout-options label{display:flex;gap:8px;align-items:start}.diagram-readout-options input{width:15px;height:15px;min-height:0;margin:0;flex-shrink:0}.diagram-point summary{cursor:pointer;line-height:1.5}.diagram-switch{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--surface)}.diagram-switch [aria-pressed=true]{color:var(--blue);border-color:var(--blue);background:var(--pale)}.diagram-result{overflow:auto;min-height:0;flex:1;padding:22px;background:var(--surface)}.diagram-result-head{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:16px}.diagram-result-head,.diagram-conditions{max-width:1500px;margin-left:auto;margin-right:auto}.diagram-result-head h2{font-size:19px;margin:0 0 6px}.diagram-result-head p{font-size:12px;color:var(--muted);margin:0}.diagram-result-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,270px);gap:24px;max-width:1500px;margin:auto}.diagram-map{min-width:0}.diagram-map svg{width:100%;height:auto;display:block;border-radius:8px;outline-offset:-2px}.diagram-map svg text{fill:#172033}.diagram-region-label{font-weight:600;paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round;pointer-events:none}.diagram-legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;margin:10px 0 14px}.diagram-legend span{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;min-width:0;max-width:100%}.diagram-legend i{display:inline-block;flex-shrink:0;width:12px;height:12px;border:1px solid #0002;border-radius:2px}.diagram-point{border-left:1px solid var(--line);padding-left:20px;min-width:0;overflow-wrap:anywhere;font-size:12px}.diagram-point h3{font-size:14px;margin:7px 0 18px}.diagram-point dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin:14px 0 20px}.diagram-point dd{margin:0;font-variant-numeric:tabular-nums}.diagram-point dt{color:var(--muted)}.diagram-point table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}.diagram-point td,.diagram-point th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.diagram-point td:last-child{text-align:right;white-space:nowrap}.diagram-point p[role=alert]{color:#ba4840}.diagram-map .note{line-height:1.6}.diagram-result button,.diagram-result select{min-height:34px}@media(max-width:1050px){.diagram-result-body{grid-template-columns:1fr}.diagram-point{border-left:0;border-top:1px solid var(--line);padding:15px 0 0}.diagram-point dl{max-width:500px}.diagram-result{padding:16px}}
+
+body[data-diagram-map=true] #app{display:flex;flex-direction:column;height:100vh}body[data-diagram-map=true] .workspace,body[data-easyreaktoro][data-diagram-map=true] .workspace{display:none!important}body[data-diagram-map=true] #toggle-library,body[data-diagram-map=true] #toggle-inspector,body[data-diagram-map=true] #focus-charts{display:none}.diagram-switch{flex-shrink:0}
 </style>
 <style>
 .brand h1{font-size:15px;line-height:1.15}.brand-sub{display:block;font-size:10px;font-weight:450;letter-spacing:.05em;color:var(--muted);margin-top:3px}.axis-controls{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px 5px}.axis-control{display:flex;align-items:center;gap:7px;font-size:11px;min-width:0}.axis-control>span{overflow-wrap:anywhere}.axis-control select{font-size:10px;padding:3px 5px}.axis-tag{font-size:9px;color:var(--muted);border:1px solid var(--line);padding:0 3px;border-radius:3px}.axis-note,.scale-note{font-size:10px;line-height:1.6;color:var(--muted);padding:3px 12px}.detail-scale{color:#8b5f24;background:#fdf7ea}.plot-viewport{overflow-x:auto;overflow-y:hidden}.series-layer.dimmed{opacity:.2}.series-layer.highlighted>path{stroke-width:2.8}.figure{cursor:default}.figure:focus-visible{outline:2px solid var(--blue)}#bookmark-point[aria-pressed=true]{background:var(--pale);color:var(--blue);border:1px solid #aac7df}.blank-start{margin:55px 10px;background:var(--surface);border:1px solid var(--line);border-radius:8px}.curve-tooltip{position:fixed;z-index:45;pointer-events:none;max-width:min(350px,90vw);background:var(--surface);color:var(--ink);box-shadow:0 8px 28px #23334030;border:1px solid #bfcfdb;border-radius:7px;padding:10px 12px;font-size:11px;overflow-wrap:anywhere}.curve-tooltip strong{font-size:12px}.hover-entry+.hover-entry{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.curve-tooltip .number{font-size:12px}.figure-settings{scroll-margin-top:12px}.legend{max-height:130px;overflow:auto}.figure-context{line-height:1.6}
@@ -30,6 +33,25 @@ button.primary{background:var(--blue);color:var(--accent-text);border-color:var(
 <style id="workspace-save-coverage">
 #save-workspace{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;flex-shrink:0}
 #save-workspace small{display:block;font-size:10px;font-weight:450;line-height:1.25;white-space:nowrap}
+</style>
+<style id="simplified-view">
+[hidden]{display:none!important}.tabs{gap:4px;justify-content:space-between;flex-wrap:wrap}
+.tabs button{font-size:12px;line-height:1.4}.tabs button.active{color:var(--blue)}
+.axis-settings{margin:0;max-width:100%}.axis-settings>summary{cursor:pointer;color:var(--muted);font-size:12px}
+.axis-settings>.row{padding:6px 0}.library-options select{max-width:100%;text-overflow:ellipsis}
+.library-actions .row{flex-wrap:wrap}.library-options .note{font-size:11px;padding:0 0 4px}
+#element-distribution{border-top:1px solid var(--line);padding-top:10px;margin:12px 0;font-size:12px;font-variant-numeric:tabular-nums}
+#element-distribution h2{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#element-detail{margin:8px 0;line-height:1.5}.allocation-phase,.allocation-head{display:grid;align-items:baseline;gap:5px;padding:4px 0;overflow-wrap:anywhere}
+.allocation-phase{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(22%,auto);font-size:11px}
+.allocation-head{grid-template-columns:1fr minmax(24%,auto) minmax(24%,auto);font-size:11px}
+.allocation-head>*:not(:first-child),.allocation-phase>*:last-child{text-align:right}
+.allocation-head:has(+.allocation-head):not(.allocation-head+.allocation-head){color:var(--muted);margin-top:4px;border-block:1px solid var(--line)}
+#element-export button{white-space:normal;flex:auto}
+#inspector-element{width:100%}.inspector details>summary{cursor:pointer}
+.chart-toolbar,.chart-toolbar .row{flex-wrap:wrap}.chart-toolbar .row{gap:5px}
+.navigation .row {min-width:0;max-width:100%}.navigation select {min-width:0;max-width:100%}
+.legend .observed-key{max-width:100%;overflow-wrap:anywhere;font-size:11px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -57,7 +79,7 @@ const nice = (v,d=6) => !finite(num(v)) ? '—' : num(v)===0 ? '0' : Math.abs(v)
 const signed = v => finite(v) ? (v>0?'+':'')+nice(v,5) : '—';
 const copy = o => JSON.parse(JSON.stringify(o));
 const roots = ['#3376b9','#c77943','#829047','#b96d92','#b28c35'];
-const displayColor=c=>{const dark=document.documentElement.dataset.theme==='dark' || (document.documentElement.dataset.theme!=='light' && globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches);return dark?({'#3376b9':'#79b8f0','#c77943':'#e9a66f','#829047':'#bbcb83','#b96d92':'#e3a0c3','#b28c35':'#e3c566'}[c] || c):c;};
+const displayColor=c=>{const dark=document.documentElement.dataset.theme==='dark' || (document.documentElement.dataset.theme!=='light' && globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches);return dark?({'#3376b9':'#79b8f0','#c77943':'#e9a66f','#829047':'#bbcb83','#b96d92':'#e3a0c3','#b28c35':'#e3c566','#b24d20':'#ffac7e','#854eb2':'#cfadff','#188375':'#64dfbf','#b83775':'#ff98c9','#537b24':'#a2e271','#5e658e':'#a9b4ff'}[c] || c):c;};
 const dashes = ['', '7 3', '2 3', '8 3 2 3', '5 2'];
 let language = document.documentElement.lang.startsWith('en')?'en':'zh';
 const L = (zh,en) => language==='en'?en:zh;
@@ -66,10 +88,20 @@ const info = {
  amount_mol:['物质的量','Amount','mol'],inlet_amount_mol:['输入量','Inlet amount','mol'],outlet_amount_mol:['输出量','Outlet amount','mol'],delta_amount_mol:['变化量 Δn','Amount change Δn','mol'],molality:['质量摩尔浓度','Molality','mol/kg H₂O'],activity:['活度','Activity',''],activity_coefficient:['活度系数','Activity coefficient',''],
  pH:['pH','pH',''],Eh_V:['Eh','Eh','V'],ionic_strength_molal:['离子强度','Ionic strength','mol/kg H₂O'],water_activity:['水活度','Water activity',''],water_mass_kg:['水质量','Water mass','kg'],max_component_balance_error_mol:['最大组分守恒残差','Maximum component balance residual','mol'],max_element_balance_error_mol:['最大元素守恒残差','Maximum element balance residual','mol']
 };
+const elementQuantities={
+ molal:['总溶解量','Dissolved','mol/kg H₂O'],mmolal:['总溶解量','Dissolved','mmol/kg H₂O'],
+ mg_kg_water:['总溶解量','Dissolved','mg/kg H₂O'],ppm_solution:['总溶解量','Dissolved','ppm (mg/kg solution)'],
+ dissolved_mol:['水相','Dissolved','mol'],solid_mol:['固相','In solids','mol'],gas_mol:['气相','In gas','mol'],
+ total_mol:['各相总量','All phases','mol'],solid_delta_mol:['固相净变化','Net change in solids','mol']
+};
+const elementLabel=k=>elementQuantities[k][language==='en'?1:0];
+const elementUnit=k=>elementQuantities[k][2];
+const elementTitle=k=>elementLabel(k)+' / '+elementUnit(k);
+const elementOption=k=>k==='ppm_solution'?elementLabel(k)+' / ppm':elementTitle(k);
 const fieldLabel = k => model?.fieldInfo?.[k]?.[language==='en'?1:0] || info[k]?.[language==='en'?1:0] || k;
 const fieldUnit = (k,fields=model?.fieldInfo) => fields?.[k]?.[2] ?? info[k]?.[2] ?? (k.endsWith('_molal')?'mol/kg H₂O':k.endsWith('_mol')?'mol':k.endsWith('_V')?'V':k.endsWith('_bar')?'bar':k.endsWith('_g_cm3')?'g/cm³':'');
-const label = k => model?.byAxis?.has(k)?(model.byAxis.get(k).species?model.byAxis.get(k).species.name+' · ':'')+fieldLabel(model.byAxis.get(k).key):model&&k===model.rowAxis?L('记录顺序','Record order'):fieldLabel(k);
-const unit = k => fieldUnit(model?.byAxis?.get(k)?.key || k);
+const label = k => model?.byAxis?.get(k)?.element?model.byAxis.get(k).element.name+' · '+elementLabel(model.byAxis.get(k).key):model?.byAxis?.has(k)?(model.byAxis.get(k).species?model.byAxis.get(k).species.name+' · ':'')+fieldLabel(model.byAxis.get(k).key):model&&k===model.rowAxis?L('记录顺序','Record order'):fieldLabel(k);
+const unit = k => model?.byAxis?.get(k)?.element?elementUnit(model.byAxis.get(k).key):fieldUnit(model?.byAxis?.get(k)?.key || k);
 const withUnit = k => label(k)+(unit(k)?' / '+unit(k):'');
 const phaseKind = p => ({aqueous:'aqueous',water:'aqueous','水相':'aqueous','水溶液':'aqueous',mineral:'mineral',solid:'mineral','矿物':'mineral','固相':'mineral',gas:'gas',gaseous:'gas','气相':'gas',solid_solution:'solid_solution','固溶体':'solid_solution'})[String(p??'').toLowerCase()] || '';
 const phaseLabel = p => ({aqueous:L('水相','Aqueous'),mineral:L('矿物','Mineral'),gas:L('气相','Gas'),solid_solution:L('固溶体','Solid solution')})[phaseKind(p)] || p || L('未标明相','Unspecified phase');
@@ -111,8 +143,86 @@ function validateTable(t){
  if(!Array.isArray(t.rows)||t.rows.some(r=>!Array.isArray(r)||r.length!==t.columns.length||r.some(v=>v!==null&&!['number','string','boolean'].includes(typeof v))))throw new Error(L('数据行与表头不一致，或含不支持的单元格。','Rows do not match the headers, or contain unsupported cells.'));
 }
 function recordKey(keys,get,extra){return JSON.stringify(keys.map(k=>[...dimensionCandidates,...extra].includes(k)&&finite(num(get(k)))?num(get(k)):String(get(k)??'')));}
+// Use the actual solver stoichiometry. Never infer an element from a species label.
+// Values are computed once per requested element and never serialized as new input.
+function elementLibrary(basis,points,species,valid){
+ if(!object(basis)||basis.version!==1||!object(basis.atomic_mass_kg_mol)||!object(basis.species))return [];
+ const masses=basis.atomic_mass_kg_mol, positive=x=>finite(x)&&x>0, nonnegative=x=>finite(x)&&x>=0;
+ const entries=Object.entries(basis.species),byName=new Map(species.map(s=>[s.name,s])),parts=new Map();
+ if(entries.length!==species.length||byName.size!==species.length)return [];
+ const totals=points.map((p,i)=>valid[i]&&p.status!=='failed'&&p.diagram_status!=='failed');
+ const aqueous=[];
+ for(const [name,spec] of entries){
+  const record=byName.get(name);
+  if(!name||!record||!object(spec)||!['aqueous','mineral','gas'].includes(spec.phase)||phaseKind(record.phase)!==spec.phase||!object(spec.composition)||!Object.keys(spec.composition).length)return [];
+  const amount=record.measures.amount_mol;
+  if(!amount)return [];
+  for(let i=0;i<amount.length;i++)if(!nonnegative(amount[i]))totals[i]=false;
+  if(spec.phase==='aqueous')aqueous.push({amount,mass:spec.molar_mass_kg_mol});
+  for(const [symbol,ratio] of Object.entries(spec.composition)){
+   if(!symbol||!Object.hasOwn(masses,symbol)||!(masses[symbol]===null||positive(masses[symbol]))||!positive(ratio))return [];
+   if(!parts.has(symbol))parts.set(symbol,[]);
+   parts.get(symbol).push({name,phase:spec.phase,ratio,amount,inlet:record.measures.inlet_amount_mol});
+  }
+ }
+ if(parts.size!==Object.keys(masses).length)return [];
+ const water=basis.species[basis.water_species],solvent=byName.get(basis.water_species);
+ if(aqueous.length?(!solvent||water?.phase!=='aqueous'||water.composition.H!==2||water.composition.O!==1||Object.keys(water.composition).length!==2):basis.water_species!=null)return [];
+ // Compensated sums preserve a small net change between two much larger opposing contributions.
+ function sum(rows,fn){
+  let value=0,correction=0;
+  for(const row of rows){const term=fn(row),next=value+term;correction+=Math.abs(value)>=Math.abs(term)?(value-next)+term:(term-next)+value;value=next;}
+  return value+correction;
+ }
+ const waterMass=new Float64Array(points.length).fill(NaN),solutionMass=new Float64Array(points.length).fill(NaN);
+ if(solvent&&positive(water.molar_mass_kg_mol)){
+  const known=aqueous.every(r=>positive(r.mass));
+  points.forEach((p,i)=>{
+   if(!totals[i])return;
+   const kg=solvent.measures.amount_mol[i]*water.molar_mass_kg_mol;
+   const saved=Object.hasOwn(p,'water_mass_kg')?num(p.water_mass_kg):kg;
+   if(positive(kg)&&positive(saved)&&Math.abs(saved-kg)<=Math.max(saved,kg)*1e-9){
+    waterMass[i]=kg;
+    if(known)solutionMass[i]=sum(aqueous,r=>r.amount[i]*r.mass);
+   }
+  });
+ }
+ return [...parts.keys()].filter(k=>positive(masses[k])).sort().map(name=>{
+  const carriers=parts.get(name),phaseRows=phase=>carriers.filter(r=>r.phase===phase);
+  const dissolved=phaseRows('aqueous'),solids=phaseRows('mineral'),gas=phaseRows('gas');
+  const axisMeasures=Object.keys(elementQuantities).filter(k=>solvent||!['molal','mmolal','mg_kg_water','ppm_solution'].includes(k));
+  const measures=Object.create(null);
+  let cached=null;
+  function compute(){
+   if(cached)return cached;
+   const data=Object.fromEntries(axisMeasures.map(key=>[key,new Float64Array(points.length).fill(NaN)]));
+   totals.forEach((complete,i)=>{
+    if(!complete)return;
+    const moles=r=>r.amount[i]*r.ratio;
+    const a=sum(dissolved,moles),s=sum(solids,moles),g=sum(gas,moles),total=sum([a,s,g],v=>v);
+    if(!finite(total))return;
+    data.dissolved_mol[i]=a;data.solid_mol[i]=s;data.gas_mol[i]=g;data.total_mol[i]=total;
+    const change=sum(solids,r=>nonnegative(r.inlet?.[i])?moles(r)-r.inlet[i]*r.ratio:NaN);
+    if(finite(change))data.solid_delta_mol[i]=change;
+    if(positive(waterMass[i])){
+     const v=a/waterMass[i];
+     if(finite(v))data.molal[i]=v;
+     if(finite(v*1000))data.mmolal[i]=v*1000;
+     if(finite(v*masses[name]*1e6))data.mg_kg_water[i]=v*masses[name]*1e6;
+     const ppm=a*masses[name]/solutionMass[i]*1e6;
+     if(positive(solutionMass[i])&&finite(ppm))data.ppm_solution[i]=ppm;
+    }
+   });
+   cached=data;return data;
+  }
+  for(const key of axisMeasures)Object.defineProperty(measures,key,{get:()=>compute()[key]});
+  return {id:'element:'+name,name,carriers,axisMeasures,measures};
+ });
+}
+
 function buildModel(payload){
  if(!object(payload)||payload.format!=='result-explorer-1')throw new Error(L('无法识别结果格式。','Unrecognized result format.'));
+ if(payload.metadata?.diagram&&!validDiagramDefinition(payload.metadata.diagram))throw new Error(L('优势图设置无效。','Invalid predominance diagram metadata.'));
  validateTable(payload.summary);const table=payload.summary,columns=table.columns;
  if(columns.includes('constraint_id'))throw new Error(L('平衡目标明细不能作为状态汇总，请选择 summary.csv。','Equilibrium target details cannot be used as a state summary. Choose summary.csv.'));
  const fieldInfo=Object.fromEntries(Object.entries(object(payload.metadata?.field_info)?payload.metadata.field_info:{}).filter(([k,v])=>columns.includes(k)&&Array.isArray(v)&&v.length===3&&v.every(x=>typeof x==='string'&&x.length<=500)).map(([k,v])=>{
@@ -121,14 +231,17 @@ function buildModel(payload){
   if(['outer_index','outer_value','pass','cycle'].includes(k)&&v[0]==='外循环序号'&&v[1]==='Outer iteration')return [k,['反应轮次','Reaction round',v[2]]];
   return [k,v];
  }));
- const loopAxes=object(payload.metadata?.loop_axes)?payload.metadata.loop_axes:null;
+ const diagram=payload.metadata?.diagram||null;
+ if(diagram){fieldInfo.diagram_x=diagramAxisInfo(diagram.x,diagram);fieldInfo.diagram_y=diagramAxisInfo(diagram.y,diagram);}
+ const loopAxes=diagram?null:object(payload.metadata?.loop_axes)?payload.metadata.loop_axes:null;
  if(!table.rows.length)throw new Error(L('状态汇总没有数据行。','The state summary has no rows.'));
  const extra=payload.dimension_columns||[],speciesTables=payload.species_tables||[];
  if(!Array.isArray(extra)||extra.some(k=>typeof k!=='string'||!columns.includes(k))||!Array.isArray(speciesTables))throw new Error(L('自定义条件列或物种表定义无效。','Invalid dimension columns or species tables.'));
  if(payload.key_columns&&(!Array.isArray(payload.key_columns)||!payload.key_columns.length||payload.key_columns.some(k=>typeof k!=='string')))throw new Error(L('匹配列定义无效。','Invalid join-key definition.'));
  let rowAxis='record_index';while(columns.includes(rowAxis))rowAxis='_'+rowAxis;
  const points=table.rows.map((r,i)=>({...Object.fromEntries(columns.map((k,j)=>[k,r[j]])),[rowAxis]:i+1}));
- const dims=unique([...dimensionCandidates,...extra]).filter(k=>columns.includes(k)&&points.every(r=>finite(num(r[k]))));
+ if(payload.metadata?.diagram){const d=payload.metadata.diagram,seen=new Set();for(const p of points){const key=p.diagram_ix+','+p.diagram_iy;if(!Number.isInteger(p.diagram_ix)||!Number.isInteger(p.diagram_iy)||p.diagram_ix<0||p.diagram_ix>=d.x.count||p.diagram_iy<0||p.diagram_iy>=d.y.count||seen.has(key)||!['ok','failed'].includes(p.diagram_status))throw new Error(L('优势图网格坐标或状态无效。','Invalid diagram coordinates or status.'));seen.add(key);}}
+ const dims=unique(diagram?['diagram_x','diagram_y']:[...dimensionCandidates,...extra]).filter(k=>columns.includes(k)&&points.every(r=>finite(num(r[k]))));
  const facets=['scenario','simulation_mode','run_id','case_id','case'].filter(k=>columns.includes(k));
  // A missing preview slice must not silently replace the user's X quantity or
  // discard selected Y quantities. Retain declared fields requested by the view,
@@ -144,7 +257,7 @@ function buildModel(payload){
  // views may still request the alias, and distinct imported values stay visible.
  const coordinateAliases={inner_index:['step','step_index'],outer_index:['pass','cycle']};
  const redundantCoordinate=k=>!requestedStates.has('state:'+k)&&(coordinateAliases[k]||[]).some(axis=>dims.includes(axis)&&points.every(r=>finite(num(r[k]))&&num(r[k])===num(r[axis])));
- const statusKeys=numeric.filter(k=>!keyCandidates.includes(k)&&!extra.includes(k)&&!(payload.key_columns||[]).includes(k)&&!flags.includes(k)&&!redundantCoordinate(k));
+ const statusKeys=numeric.filter(k=>!(diagram&&dims.includes(k))&&!(diagram&&['diagram_ix','diagram_iy','inner_index','outer_index','inner_value','outer_value'].includes(k))&&(!keyCandidates.includes(k)||['temperature_c','pressure_bar'].includes(k))&&!extra.includes(k)&&!(payload.key_columns||[]).includes(k)&&!flags.includes(k)&&!redundantCoordinate(k));
  const valid=points.map(r=>!flags.some(k=>k in r&&[false,'false','False',0,'0'].includes(r[k])));
  const statuses=statusKeys.map((k,i)=>({id:'state:'+k,key:k,name:k,unit:fieldUnit(k,fieldInfo),styleIndex:i,values:Float64Array.from(points.map((r,j)=>valid[j]?num(r[k]):NaN))}));
  const catalog=new Map(),measureSet=new Set(),identities=[];let unmatched=0,linked=0;
@@ -171,11 +284,13 @@ function buildModel(payload){
  if(unmatched)throw new Error(unmatched+L(' 行 species 无法匹配状态表；请使用配套文件。',' species rows have no matching state; use files from the same run.'));
  const species=[...catalog.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.phase.localeCompare(b.phase));species.forEach((s,i)=>{delete s.seen;s.styleIndex=i;s.axisMeasures=Object.keys(s.measures).filter(k=>s.measures[k].some(finite)||requestedAxes.has('x:'+JSON.stringify([s.id,k])));});
  const metricAxes=[...statuses.filter(v=>v.values.some(finite)||requestedAxes.has(v.id)).map(v=>({id:v.id,key:v.key,values:v.values})),...species.flatMap(v=>v.axisMeasures.map(key=>({id:'x:'+JSON.stringify([v.id,key]),key,values:v.measures[key],species:v})))];
- return {fieldInfo,loopAxes,points,statuses,species,measures:[...measureSet],dims,coordinateAxes:[...dims,rowAxis],byAxis:new Map(metricAxes.map(v=>[v.id,v])),axes:[...dims,rowAxis,...metricAxes.map(v=>v.id)],rowAxis,facets,valid,identities,linked,columns,bySpecies:new Map(species.map(s=>[s.id,s])),byState:new Map(statuses.map(s=>[s.id,s]))};
+ const elements=elementLibrary(payload.metadata?.element_basis,points,species,valid);
+ for(const el of elements)for(const key of el.axisMeasures)metricAxes.push({id:'x:'+JSON.stringify([el.id,key]),element:el,key,get values(){return el.measures[key];}});
+ return {diagram,fieldInfo,loopAxes,points,statuses,species,elements,byElement:new Map(elements.map(el=>[el.id,el])),measures:[...measureSet],dims,coordinateAxes:[...dims,rowAxis],byAxis:new Map(metricAxes.map(v=>[v.id,v])),axes:[...dims,rowAxis,...metricAxes.map(v=>v.id)],rowAxis,facets,valid,identities,linked,columns,bySpecies:new Map(species.map(s=>[s.id,s])),byState:new Map(statuses.map(s=>[s.id,s]))};
 }
 
 // View state only; the original payload and arrays are never changed by UI edits.
-function newChart(){return {id:'chart-'+(++chartSerial),title:'',copySuffix:false,selectedSpecies:[],selectedStates:[],measure:['amount_mol','outlet_amount_mol','molality','activity'].find(k=>model.measures.includes(k))||model.measures[0]||'',tab:'species',queries:{species:'',states:''},phase:'',selectedOnly:false,scales:{},hidden:[],scaleScope:'path',rangeMode:'context',displayMode:'overlay',markMode:'auto',size:'normal',collapsed:false};}
+function newChart(){return {id:'chart-'+(++chartSerial),title:'',copySuffix:false,selectedSpecies:[],selectedStates:[],selectedElements:[],elementMeasure:model.elements[0]?.axisMeasures[0]||'molal',measure:['amount_mol','outlet_amount_mol','molality','activity'].find(k=>model.measures.includes(k))||model.measures[0]||'',tab:'species',queries:{species:'',elements:'',states:''},phase:'',selectedOnly:false,scales:{},hidden:[],scaleScope:'path',rangeMode:'context',displayMode:'overlay',markMode:'auto',size:'normal',collapsed:false};}
 function chart(){return state.charts.find(c=>c.id===state.activeChart)||state.charts[0];}
 function chartName(c){return (c.title||L('图 ','Figure ')+(state.charts.indexOf(c)+1))+(c.copySuffix?L(' · 副本',' · copy'):'');}
 function initialState(){
@@ -184,18 +299,25 @@ function initialState(){
  const first=model.points.find(p=>model.facets.every(k=>same(p[k],facets[k])))||model.points[0];model.facets.forEach(k=>facets[k]=first[k]);
  const eligible=model.points.filter(p=>model.facets.every(k=>same(p[k],facets[k]))),varying=k=>unique(eligible.map(p=>p[k])).length>1;
  const loopAxis=['inner','outer'].find(k=>model.loopAxes?.[k]&&model.loopAxes[k].mode!=='repeat'&&model.byAxis.has('state:'+k+'_value')&&varying(k+'_value'));
- const axis=loopAxis?'state:'+loopAxis+'_value':model.coordinateAxes.includes('pressure_bar')&&varying('pressure_bar')?'pressure_bar':model.coordinateAxes.find(varying)||model.rowAxis;
+ const axis=model.diagram?'diagram_x':loopAxis?'state:'+loopAxis+'_value':model.coordinateAxes.includes('pressure_bar')&&varying('pressure_bar')?'pressure_bar':model.coordinateAxes.find(varying)||model.rowAxis;
  const pathAxis=loopAxis&&loopAxis==='outer'&&model.coordinateAxes.includes('pass')?'pass':defaultPathAxis()!==model.rowAxis?defaultPathAxis():loopAxis?defaultPathAxis():axis;
- const c=newChart();return {version:2.2,language,charts:[c],activeChart:c.id,styles:{},axis,pathAxis,xDirection:'asc',xScale:'linear',plotScope:'current',facets,fixed:{},index:0,browseKey:'',direction:1,speed:600,loop:false,layout:'stack',pins:[],reference:null,bookmarks:[],zoom:null,interval:null,changeSeries:'',changeMethod:'absolute',changeScope:'path',threshold:0,changePage:0};
+ const c=newChart();return {version:2.2,language,charts:[c],activeChart:c.id,styles:{},axis,pathAxis,xDirection:'asc',xScale:model.diagram?.x.scale||'linear',plotScope:'current',facets,fixed:{},index:0,browseKey:'',direction:1,speed:600,loop:false,layout:'stack',pins:[],reference:null,bookmarks:[],zoom:null,interval:null,changeSeries:'',changeMethod:'absolute',changeScope:'path',threshold:0,changePage:0};
 }
 function restoreView(v){
  if(!object(v))return;
  if(['en','zh'].includes(v.language))language=v.language;
- if(object(v.styles))state.styles=Object.fromEntries(Object.entries(v.styles).filter(([id,s])=>(model.bySpecies.has(id)||model.byState.has(id))&&object(s)&&roots.includes(s.color)&&dashes.includes(s.dash)));
+ if(typeof v.diagramProfiles==='boolean')state.diagramProfiles=v.diagramProfiles;
+ if(typeof v.diagramProfilesInitialized==='boolean')state.diagramProfilesInitialized=v.diagramProfilesInitialized;
+ if(Array.isArray(v.diagramReadouts))state.diagramReadouts=unique(v.diagramReadouts.filter(k=>model.byState.has('state:'+k)));
+ if(typeof v.diagramReadoutsOpen==='boolean')state.diagramReadoutsOpen=v.diagramReadoutsOpen;
+ if(['aqueous','assemblage'].includes(v.diagramView))state.diagramView=v.diagramView;
+ if(typeof v.diagramElement==='string')state.diagramElement=v.diagramElement;
+ if(Number.isInteger(v.diagramIndex)&&v.diagramIndex>=0)state.diagramIndex=v.diagramIndex;
+ if(object(v.styles))state.styles=Object.fromEntries(Object.entries(v.styles).filter(([id,s])=>(model.bySpecies.has(id)||model.byElement.has(id)||model.byState.has(id))&&object(s)&&roots.includes(s.color)&&dashes.includes(s.dash)));
  if(model.axes.includes(v.axis))state.axis=v.axis;
  state.pathAxis=model.coordinateAxes.includes(v.pathAxis)?v.pathAxis:metricAxis()||defaultPathAxis()!==model.rowAxis?defaultPathAxis():state.axis;
  // Legacy workspaces have no X direction; preserve their ascending display.
- state.xDirection=v.xDirection==='desc'?'desc':'asc';state.xScale=v.xScale==='log'?'log':'linear';state.plotScope=v.plotScope==='all'?'all':'current';
+ state.xDirection=v.xDirection==='desc'?'desc':'asc';state.xScale=['log','linear'].includes(v.xScale)?v.xScale:state.xScale;state.plotScope=v.plotScope==='all'?'all':'current';
  if(object(v.facets)){const p=model.points.find(p=>model.facets.every(k=>same(p[k],v.facets[k])));if(p)state.facets=Object.fromEntries(model.facets.map(k=>[k,p[k]]));}
  if(object(v.fixed))state.fixed={...v.fixed};if(Number.isInteger(v.index)&&v.index>=0)state.index=v.index;
  let charts=Array.isArray(v.charts)?v.charts:('selectedSpecies'in v?[v]:[]);
@@ -206,9 +328,11 @@ function restoreView(v){
   n.selectedSpecies=unique((Array.isArray(c.selectedSpecies)?c.selectedSpecies:[]).filter(id=>model.bySpecies.has(id)));
   n.selectedStates=unique((Array.isArray(c.selectedStates)?c.selectedStates:[]).filter(id=>model.byState.has(id)));
   if(model.measures.includes(c.measure))n.measure=c.measure;
-  n.tab=c.tab==='states'?'states':'species';for(const t of ['species','states'])if(typeof c.queries?.[t]==='string')n.queries[t]=c.queries[t];
+  n.selectedElements=unique((Array.isArray(c.selectedElements)?c.selectedElements:[]).filter(id=>model.byElement.has(id)));
+  if(model.elements[0]?.axisMeasures.includes(c.elementMeasure))n.elementMeasure=c.elementMeasure;
+  n.tab=c.tab==='elements'&&model.elements.length?'elements':c.tab==='states'?'states':'species';for(const t of ['species','elements','states'])if(typeof c.queries?.[t]==='string')n.queries[t]=c.queries[t];
   if(typeof c.phase==='string')n.phase=c.phase;n.selectedOnly=c.selectedOnly===true;
-  if(object(c.scales))n.scales=Object.fromEntries(Object.entries(c.scales).filter(([k,val])=>(k==='species'||n.selectedStates.includes(k))&&['linear','log'].includes(val)));
+  if(object(c.scales))n.scales=Object.fromEntries(Object.entries(c.scales).filter(([k,val])=>(k==='species'||k==='elements'||n.selectedStates.includes(k))&&['linear','log'].includes(val)));
   n.hidden=Array.isArray(c.hidden)?c.hidden.filter(x=>typeof x==='string'):[];n.scaleScope=['path','global'].includes(c.scaleScope)?c.scaleScope:n.scaleScope;n.markMode=['auto','scatter','path'].includes(c.markMode)?c.markMode:'auto';n.rangeMode=c.rangeMode==='detail'?'detail':'context';n.displayMode=c.displayMode==='separate'?'separate':'overlay';n.size=['compact','normal','large'].includes(c.size)?c.size:'normal';n.collapsed=c.collapsed===true;return n;
  });if(!state.charts.length)state.charts=[newChart()];}
  const ids=new Set();state.charts.forEach(c=>{if(ids.has(c.id))c.id=newChart().id;ids.add(c.id);chartSerial=Math.max(chartSerial,Number(c.id.split('-')[1])||0);});
@@ -227,8 +351,8 @@ function restoreView(v){
  if(object(v.interval)&&validId(v.interval.a)&&validId(v.interval.b))state.interval={a:v.interval.a,b:v.interval.b};
  state.language=language;
 }
-function install(payload){
- const built=buildModel(payload);endHeldNavigation();stop();cancelPointer();model=built;rawPayload=payload;chartSerial=0;pinSerial=0;state=initialState();restoreView(payload.view);pathCacheKey='';hovering=null;undoAction=null;
+function install(payload,keepOverlays=false){
+ const built=buildModel(payload);endHeldNavigation();stop();cancelPointer();model=built;rawPayload=payload;chartSerial=0;pinSerial=0;state=initialState();restoreView(payload.view);if(!keepOverlays)overlays=restoreOverlays(payload.view?.overlays);pathCacheKey='';hovering=null;undoAction=null;
  buildShell();configurePaths();render();
 }
 // Save coverage describes the loaded table, never the filtered graph or planned-but-uncomputed points.
@@ -253,7 +377,9 @@ function workspaceScopeDetail(scope=workspaceScope()){
 }
 function renderWorkspaceScope(){
  if(!$('save-workspace'))return;
- const scope=workspaceScope(),detail=workspaceScopeDetail(scope),label=workspaceScopeLabel(scope);
+ const scope=workspaceScope(),count=state?chartOverlays().length:0;
+ const detail=workspaceScopeDetail(scope)+(count?L(' 工作区会保留全部叠加数据，包括当前隐藏的曲线和实测点。可在图设置中清除。',' Includes all overlays, even hidden ones. Remove them in Figure settings before sharing if needed.'):'');
+ const label=workspaceScopeLabel(scope)+(count?L(' · 含叠加数据',' · Includes overlays'):'');
  $('save-workspace').innerHTML='<span>'+L('保存工作区','Save workspace')+'</span><small id="workspace-range">'+esc(label)+'</small>';
  $('save-workspace').title=detail;$('save-workspace').setAttribute('aria-label',L('保存工作区，','Save workspace, ')+label);
  if($('workspace-range-detail'))$('workspace-range-detail').textContent=detail;
@@ -265,11 +391,26 @@ function buildShell(){
  $('loading-title').textContent=L('正在读取结果','Loading results');$('loading-text').textContent=L('本地处理','Local processing');
  $('app').innerHTML=`
  <header class="topbar"><div class="brand"><svg width="25" height="25" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 25V5M3 25H28" fill="none" stroke="#b4c1cb"/><path d="M5 20L11 19L17 8L23 11L28 5" fill="none" stroke="#3376b9" stroke-width="2"/><circle cx="17" cy="8" r="3" fill="white" stroke="#3376b9" stroke-width="2"/></svg><h1>Result Explorer<span class="brand-sub">for Reaktoro</span></h1></div><div class="dataset grow"><strong id="dataset-name"></strong><span id="dataset-count"></span></div><select id="language" aria-label="${L('界面语言','Interface language')}">${option('zh','中文',language)}${option('en','English',language)}</select>${button('open-results',L('打开结果','Open results'))}${button('save-workspace',L('保存工作区','Save workspace'),'primary')}${button('source-button',L('数据来源','Source'),'quiet optional')}${button('help-button','?','quiet')}</header>
- <div class="workspace"><aside class="library"><div class="library-head"><div class="row between"><span class="label">${L('正在编辑','Editing')}</span><span class="label" id="selected-count"></span></div><select id="active-chart" aria-label="${L('选择要编辑的图','Figure to edit')}"></select><input id="search" type="search" aria-label="${L('搜索物种或指标','Search fields or species')}" placeholder="${L('搜索物种或指标…','Search names or fields…')}"><div class="tabs" role="tablist"><button id="tab-species" role="tab">Species</button><button id="tab-states" role="tab">${L('系统状态','System state')}</button></div></div><div id="species-options" class="library-options"><select id="measure" aria-label="${L('Species 数值类型','Species quantity')}"></select><select id="phase-filter" aria-label="${L('筛选相','Filter by phase')}"></select></div><div class="library-actions"><label class="row note"><input id="selected-only" type="checkbox">${L('只看已选','Selected only')}</label><span id="match-count" class="label"></span><div class="row">${button('select-matches',L('选中筛选结果','Select matches'),'quiet small')}${button('clear-selection',L('清空此类','Clear tab'),'quiet small')}</div></div><div id="library-list" class="library-list"></div><div class="library-bottom">${L('仅修改正在编辑的图。切换图或条件不会丢失选择。','Changes apply to the active figure only. Selections stay when you switch figures or conditions.')}</div></aside>
- <main class="center"><section class="navigation"><div class="row wrap"><label class="row note">${L('横轴','X axis')} <input id="x-search" type="search" placeholder="${L('搜索横轴','Find X axis')}" aria-label="${L('搜索横轴','Find X axis')}"><select id="x-axis" aria-label="${L('横轴指标','X-axis quantity')}"></select></label><label id="x-measure-wrap" class="row note">${L('数值','Quantity')} <select id="x-measure" aria-label="${L('横轴物种数值','X-axis species quantity')}"></select></label><label id="path-axis-wrap" class="row note" title="${L('左右键沿此顺序移动；选择连线时也沿此顺序。横轴与纵轴来自同一采样点。','Connect samples in this order within the selected conditions. X and Y always belong to the same saved sample.')}">${L('采样顺序','Sample sequence')} <select id="path-axis" aria-label="${L('比较的采样顺序','Sample sequence to compare')}"></select></label><label class="row note" title="${L('从左到右的刻度方向；不改变条件播放顺序','Tick direction from left to right; independent of condition playback')}">${L('方向','Direction')} <select id="x-direction" aria-label="${L('横轴刻度方向（从左到右）','X-axis direction (left to right)')}">${option('asc',L('小 → 大','Low → High'))}${option('desc',L('大 → 小','High → Low'))}</select></label><label class="row note">${L('刻度','Scale')} <select id="x-scale" aria-label="${L('横轴刻度','X-axis scale')}">${option('linear',L('线性','Linear'))}${option('log',L('对数','Log'))}</select></label><label class="row note">${L('展示','Show')} <select id="plot-scope" aria-label="${L('绘图采样范围','Samples shown in plots')}"></select></label><div id="facet-controls" class="row wrap"></div></div><div class="row between wrap"><div id="fixed-controls" class="row wrap"></div>${button('pin-path',L('＋ 叠加此条件','＋ Pin condition'),'small')}</div><div id="path-pins" class="path-pins"></div></section>
- <section class="chart-scroll" id="chart-scroll"><div class="chart-toolbar row between wrap"><div class="row">${button('add-chart',L('＋ 添加图','＋ Add figure'),'small primary')}<select id="chart-layout" aria-label="${L('图布局','Figure layout')}">${option('stack',L('上下排列','Stacked'))}${option('two',L('并排比较','Side by side'))}</select></div><div class="row wrap">${button('zoom-near',L('放大附近','Zoom nearby'),'small quiet')}${button('reset-zoom',L('全程','Full path'),'small')}</div></div><div id="plots" class="figures"></div></section>
+ <div class="workspace"><aside class="library"><div class="library-head"><div class="row between" id="editing-summary"><span class="label">${L('正在编辑','Editing')}</span><span class="label" id="selected-count"></span></div><select id="active-chart" aria-label="${L('选择要编辑的图','Figure to edit')}"></select><input id="search" type="search" aria-label="${L('搜索当前列表','Search this list')}" placeholder="${L('搜索当前列表…','Search this list…')}"><div class="tabs" role="tablist"><button id="tab-species" role="tab">Species</button><button id="tab-elements" role="tab">${L('元素','Elements')}</button><button id="tab-states" role="tab">${L('性质','Properties')}</button></div></div><div id="species-options" class="library-options"><select id="measure" aria-label="${L('Species 数值类型','Species quantity')}"></select><select id="phase-filter" aria-label="${L('筛选相','Filter by phase')}"></select></div><div id="element-options" class="library-options" hidden><select id="element-measure" aria-label="${L('元素指标与单位','Element quantity and unit')}"></select><div class="note" id="element-hint"></div></div><div class="library-actions"><label class="row note"><input id="selected-only" type="checkbox">${L('只看已选','Selected only')}</label><span id="match-count" class="label"></span><div class="row">${button('select-matches',L('全选结果','Select all'),'quiet small')}${button('clear-selection',L('清空此类','Clear tab'),'quiet small')}</div></div><div id="library-list" class="library-list"></div><div id="no-basis" class="library-bottom" hidden>${L('此结果未保存元素组成，需重新计算才能查看元素。','This result lacks element data. Rerun it to view elements.')}</div></aside>
+ <main class="center"><section class="navigation"><div class="row wrap"><label class="row note">${L('横轴','X axis')} <input id="x-search" type="search" placeholder="${L('搜索横轴','Find X axis')}" aria-label="${L('搜索横轴','Find X axis')}"><select id="x-axis" aria-label="${L('横轴指标','X-axis quantity')}"></select></label><label id="x-measure-wrap" class="row note">${L('数值','Quantity')} <select id="x-measure" aria-label="${L('横轴指标与单位','X quantity and unit')}"></select></label><label id="path-axis-wrap" class="row note" title="${L('左右键沿此顺序移动；选择连线时也沿此顺序。横轴与纵轴来自同一采样点。','Connect samples in this order within the selected conditions. X and Y always belong to the same saved sample.')}">${L('采样顺序','Sample sequence')} <select id="path-axis" aria-label="${L('比较的采样顺序','Sample sequence to compare')}"></select></label><div id="facet-controls" class="row wrap"></div></div>
+ <details class="axis-settings" id="axis-options"><summary>${L('横轴设置','Axis options')}</summary><div class="row wrap">
+ <label class="row note" title="${L('从左到右的刻度方向；不改变条件播放顺序','Tick direction from left to right; independent of condition playback')}">${L('方向','Direction')} <select id="x-direction" aria-label="${L('横轴刻度方向（从左到右）','X-axis direction (left to right)')}">${option('asc',L('小 → 大','Low → High'))}${option('desc',L('大 → 小','High → Low'))}</select></label><label class="row note">${L('刻度','Scale')} <select id="x-scale" aria-label="${L('横轴刻度','X-axis scale')}">${option('linear',L('线性','Linear'))}${option('log',L('对数','Log'))}</select></label>${button('zoom-near',L('放大附近','Zoom nearby'),'small quiet')}${button('reset-zoom',L('全程','Full path'),'small')}</div></details>
+ <div class="row between wrap" id="condition-tools"><label class="row note">${L('展示','Show')} <select id="plot-scope" aria-label="${L('绘图采样范围','Samples shown in plots')}"></select></label><div id="fixed-controls" class="row wrap"></div>${button('pin-path',L('＋ 叠加此条件','＋ Pin condition'),'small')}</div><div id="path-pins" class="path-pins"></div></section>
+ <section class="chart-scroll" id="chart-scroll"><div class="chart-toolbar row between wrap"><div class="row">${button('add-chart',L('＋ 添加图','＋ Add figure'),'small')}<button id="add-measurements" class="small quiet" hidden>${L('添加实测数据','Add measurements')}</button><button id="compare-runs" class="small quiet" hidden>${L('比较模拟','Compare runs')}</button><select id="chart-layout" aria-label="${L('图布局','Figure layout')}">${option('stack',L('上下排列','Stacked'))}${option('two',L('并排比较','Side by side'))}</select></div><div class="row wrap"><button id="export-csv" class="small" title="${L('导出此图数据 CSV','Export figure data CSV')}">${L('导出 CSV','Export CSV')}</button></div></div><div id="plots" class="figures"></div></section>
  <section class="scrubber"><div class="scan-head"><label class="row">${L('连续浏览','Browse across')} <select id="browse-axis" aria-label="${L('连续浏览的条件维度','Condition dimension to browse')}"></select></label><span id="browse-position" class="scan-value"></span></div><div class="scan-track">${button('previous-condition','↑','icon')}<input id="browse-slider" type="range" min="0" max="0" value="0" aria-label="${L('条件或轮次进度条','Condition or cycle slider')}">${button('next-condition','↓','icon')}</div><div class="scan-tools">${button('play','▶ '+L('播放条件','Play conditions'),'small')}<select id="direction" aria-label="${L('播放方向','Playback direction')}">${option(1,L('正向','Forward'))}${option(-1,L('反向','Reverse'))}</select><select id="speed" aria-label="${L('播放速度','Playback speed')}">${option(1200,L('慢速 · 1.2秒','Slow · 1.2 s'))}${option(600,L('中速 · 0.6秒','Medium · 0.6 s'))}${option(250,L('快速 · 0.25秒','Fast · 0.25 s'))}</select><label class="row note"><input id="loop" type="checkbox">${L('循环','Loop')}</label><span id="browse-count" class="note"></span></div><div class="point-track"><span class="note">${L('图内位置','Point cursor')}</span>${button('previous-point','←','small')}<input id="point-slider" type="range" min="0" max="0" value="0" aria-label="${L('图内采样点','Sample point in the plot')}">${button('next-point','→','small')}<span id="position-label" class="number"></span><span id="position-index" class="note"></span></div><div class="key-hint">${L('↑ ↓ 切换上方浏览维度 · ← → 移动图内点 · 空格播放 / 暂停','↑ ↓ switch browse conditions · ← → move point cursor · Space play / pause')}</div></section></main>
- <aside class="inspector"><div class="row between"><span id="point-mode" class="label"></span>${button('bookmark-point','☆ '+L('收藏','Bookmark'),'small quiet')}</div><div id="point-heading" class="point-heading">—</div><div id="coordinates" class="coordinates"></div><div class="row">${button('set-reference',L('设为参考点','Set reference'),'small')}${button('clear-reference',L('清除','Clear'),'small quiet')}</div><div id="reference-label" class="note" style="margin-top:7px"></div><div id="inspector-chart" class="label" style="margin-top:15px"></div><div id="values"></div><div class="locator"><hr class="section-separator"><h2>${L('定位变化','Find changes')}</h2><select id="change-series" aria-label="${L('定位变化的曲线','Series to scan')}"></select><select id="change-method" aria-label="${L('变化方式','Change measure')}">${option('absolute',L('相邻绝对变化 |Δy|','Absolute change |Δy|'))}${option('ratio',L('相邻倍数变化（仅正值）','Fold change (positive only)'))}${option('threshold',L('穿越指定阈值','Threshold crossing'))}</select><label id="threshold-wrap" class="row" style="margin-top:7px"><span class="note">${L('阈值','Threshold')}</span><input id="threshold" type="number" step="any"></label><select id="change-scope" aria-label="${L('变化搜索范围','Search scope')}">${option('path',L('当前条件','Current condition'))}${option('all',L('当前情景的全部条件','All conditions in this scenario'))}</select><div id="change-results"></div></div><details id="bookmarks-details"><summary>${L('书签','Bookmarks')} <span id="bookmark-count"></span></summary><div id="bookmarks"></div></details><details id="all-values-details"><summary>${L('当前点全部指标','All fields at this point')}</summary><div id="all-state-values"></div></details><hr class="section-separator">${button('export-csv',L('导出此图数据 CSV','Export figure data CSV'),'small')}<p class="note" style="margin-top:10px">${L('仅连接已有采样点，不插值、不平滑。变化区间不是精确相界。','Saved sample points only; no interpolation or smoothing. Change intervals are not exact phase boundaries.')}</p></aside></div>
+ <aside class="inspector"><div id="point-mode" class="label"></div><div id="point-heading" class="point-heading">—</div><div id="coordinates" class="coordinates"></div><div id="reference-label" class="note" style="margin-top:7px"></div><div id="inspector-chart" class="label" style="margin-top:15px"></div><div id="values"></div>
+ <section id="element-distribution" hidden>
+  <h2>${L('元素分配','Element distribution')}</h2>
+  <select id="inspector-element" aria-label="${L('查看元素分配','Inspect element distribution')}"></select>
+  <div id="element-detail"></div>
+  <div class="row wrap" id="element-export">
+   <button class="small" id="export-element-point">${L('当前点 · CSV','Point · CSV')}</button>
+   <button class="small" id="export-element" hidden>${L('导出元素总量 · 全部点','Export element totals · All points')}</button>
+  </div>
+ </section>
+ <details id="bookmarks-details"><summary>${L('书签与参考点','Bookmarks & reference')} <span id="bookmark-count"></span></summary>
+  <div class="row wrap">${button('bookmark-point','☆ '+L('收藏','Bookmark'),'small quiet')}${button('set-reference',L('设为参考点','Set reference'),'small')}${button('clear-reference',L('清除','Clear'),'small quiet')}</div><div id="bookmarks"></div>
+ </details><details id="locator-details" class="locator"><summary>${L('定位变化','Find changes')}</summary><select id="change-series" aria-label="${L('定位变化的曲线','Series to scan')}"></select><select id="change-method" aria-label="${L('变化方式','Change measure')}">${option('absolute',L('相邻绝对变化 |Δy|','Absolute change |Δy|'))}${option('ratio',L('相邻倍数变化（仅正值）','Fold change (positive only)'))}${option('threshold',L('穿越指定阈值','Threshold crossing'))}</select><label id="threshold-wrap" class="row" style="margin-top:7px"><span class="note">${L('阈值','Threshold')}</span><input id="threshold" type="number" step="any"></label><select id="change-scope" aria-label="${L('变化搜索范围','Search scope')}">${option('path',L('当前条件','Current condition'))}${option('all',L('当前情景的全部条件','All conditions in this scenario'))}</select><div id="change-results"></div></details><details id="all-values-details"><summary>${L('当前点全部指标','All fields at this point')}</summary><div id="all-state-values"></div></details></aside></div>
  <dialog id="import-dialog"><div class="row between"><h2>${L('打开一组结果','Open a result set')}</h2><button class="close-dialog quiet">×</button></div><p class="muted">${L('选择同一次运行的状态汇总和物种表；水相与矿物表可以一起选入。也可打开本工具的 JSON 或已保存的 HTML 工作区。','Select the state summary and species tables from one run. Aqueous and mineral tables can be combined. Explorer JSON and previously saved HTML workspaces are also supported.')}</p><label class="block" for="result-files">CSV / CSV.GZ + metadata.json · ${L('可多选','multiple files')}</label><input id="result-files" type="file" accept=".csv,.gz,.json,.html,.htm" multiple><details><summary>${L('自定义表结构','Custom table structure')}</summary><label class="block" for="custom-keys">${L('匹配列列名，逗号分隔；留空自动识别','Join columns, comma-separated; blank for automatic discovery')}</label><input id="custom-keys" style="width:100%"><label class="block" for="custom-dimensions">${L('额外数值条件列，逗号分隔','Additional numeric condition columns, comma-separated')}</label><input id="custom-dimensions" style="width:100%"></details><p id="import-status" class="note"></p><div class="dialog-footer"><button class="close-dialog">${L('取消','Cancel')}</button>${button('import-confirm',L('读取结果','Load results'),'primary')}</div></dialog>
  <dialog id="save-dialog"><div class="row between"><h2>${L('保存单文件工作区','Save a single-file workspace')}</h2><button class="close-dialog quiet">×</button></div><p class="muted">${L('包括全部导入数据、所有图、语言、书签和位置；分享此文件也会分享全部数据。下载为新文件，不覆盖原始结果。','Includes all imported data, all figures, language, bookmarks and position. Downloads a new file; original results are not overwritten.')}</p><p id="workspace-range-detail" class="note"></p><label class="block" for="workspace-filename">${L('文件名','Filename')}</label><input id="workspace-filename" style="width:100%" value="Workspace for Reaktoro.html"><div class="dialog-footer"><button class="close-dialog">${L('取消','Cancel')}</button>${button('save-confirm',L('下载 HTML','Download HTML'),'primary')}</div></dialog>
  <dialog id="source-dialog"><div class="row between"><h2>${L('数据来源','Data source')}</h2><button class="close-dialog quiet">${L('关闭','Close')}</button></div><div id="source-info"></div></dialog>
@@ -297,7 +438,7 @@ function shownPointIds(){return unique(shownPaths().flatMap(g=>g.indices));}
 function unavailableMeasure(s,key){return key==='molality'&&['mineral','gas','solid_solution'].includes(phaseKind(s.phase))&&!s.axisMeasures.includes(key);}
 function alternativeMeasure(c){const selected=c.selectedSpecies.map(id=>model.bySpecies.get(id)).filter(Boolean);return ['amount_mol','outlet_amount_mol','activity',...model.measures].find(k=>k!==c.measure&&selected.length&&selected.every(s=>s.axisMeasures.includes(k)));}
 
-function defaultPathAxis(){return ['step','step_index','time_s','time'].find(k=>model.coordinateAxes.includes(k))||model.rowAxis;}
+function defaultPathAxis(){if(model.diagram)return 'diagram_x';return ['step','step_index','time_s','time'].find(k=>model.coordinateAxes.includes(k))||model.rowAxis;}
 function pathAxis(){return model.coordinateAxes.includes(state.pathAxis)?state.pathAxis:metricAxis()?defaultPathAxis():state.axis;}
 function sampleOrder(){return metricAxis()||pathAxis()!==state.axis;}
 function xValue(id,axis=state.axis){const a=model.byAxis.get(axis);return a?a.values[id]:num(model.points[id]?.[axis]);}
@@ -349,24 +490,37 @@ function play(){
 }
 function matchingPins(){return state.pins.filter(p=>p.axis===state.axis&&p.pathAxis===pathAxis()&&model.facets.every(k=>same(p.facets[k],state.facets[k])));}
 function renderXAxisOptions(){
- const query=$('x-search').value.trim().toLocaleLowerCase(),axis=model.byAxis.get(state.axis),selected=axis?.species?.id||state.axis;
+ const query=$('x-search').value.trim().toLocaleLowerCase(),axis=model.byAxis.get(state.axis),selected=axis?.species?.id||axis?.element?.id||state.axis;
  const group=(title,items)=>{const matched=items.filter(([id,name])=>id===selected||!query||name.toLocaleLowerCase().includes(query));return matched.length?'<optgroup label="'+esc(title)+'">'+matched.map(([id,name])=>option(id,name,selected)).join('')+'</optgroup>':'';};
- $('x-axis').innerHTML=group(L('计算条件','Conditions'),model.coordinateAxes.map(k=>[k,withUnit(k)]))+group(L('系统状态','System state'),model.statuses.filter(s=>model.byAxis.has(s.id)).map(s=>[s.id,withUnit(s.id)]))+group(L('物种','Species'),model.species.filter(s=>s.axisMeasures.length).map(s=>[s.id,s.name+' · '+phaseLabel(s.phase)]));
+ $('x-axis').innerHTML=group(L('计算条件','Conditions'),model.coordinateAxes.map(k=>[k,withUnit(k)]))+group(L('元素','Elements'),model.elements.map(el=>[el.id,el.name]))+group(L('性质','Properties'),model.statuses.filter(s=>model.byAxis.has(s.id)&&(!model.coordinateAxes.includes(s.key)||s.id===selected)).map(s=>[s.id,withUnit(s.id)]))+group(L('物种','Species'),model.species.filter(s=>s.axisMeasures.length).map(s=>[s.id,s.name+' · '+phaseLabel(s.phase)]));
 }
 function setXAxis(axis,sequence){
  const id=slice[state.index],p=model.points[id];stop();cancelPointer();
- state.axis=axis;state.pathAxis=sequence||(sampleOrder()&&model.coordinateAxes.includes(state.pathAxis)?state.pathAxis:defaultPathAxis()!==model.rowAxis||metricAxis()?defaultPathAxis():axis);
- state.zoom=null;state.xScale='linear';state.interval=null;state.browseKey='';state.changePage=0;configurePaths();state.fixed=Object.fromEntries(fixedKeys().map(k=>[k,p?.[k]]));configurePaths();state.index=slice.includes(id)?slice.indexOf(id):nearestIndex(slice,xValue(id));render(false);
+ state.axis=axis;state.pathAxis=sequence||(model.diagram&&['diagram_x','diagram_y'].includes(axis)?axis:undefined)||(sampleOrder()&&model.coordinateAxes.includes(state.pathAxis)?state.pathAxis:defaultPathAxis()!==model.rowAxis||metricAxis()?defaultPathAxis():axis);
+ state.zoom=null;state.xScale=model.diagram&&['diagram_x','diagram_y'].includes(axis)?model.diagram[axis==='diagram_x'?'x':'y'].scale:'linear';state.interval=null;state.browseKey='';state.changePage=0;configurePaths();state.fixed=Object.fromEntries(fixedKeys().map(k=>[k,p?.[k]]));configurePaths();state.index=slice.includes(id)?slice.indexOf(id):nearestIndex(slice,xValue(id));render(false);
 }
 function renderNavigation(){
  renderXAxisOptions();
- const ax=model.byAxis.get(state.axis);$('x-measure-wrap').hidden=!ax?.species;$('path-axis-wrap').hidden=!sampleOrder();
+ const ax=model.byAxis.get(state.axis);$('x-measure-wrap').hidden=!ax?.species&&!ax?.element;$('path-axis-wrap').hidden=!sampleOrder();
+ $('x-measure').title=ax?.element?elementTitle(ax.key):'';
+ if(ax?.element)$('x-measure').innerHTML=ax.element.axisMeasures.map(k=>option(k,elementOption(k),ax.key)).join('');
  if(ax?.species)$('x-measure').innerHTML=ax.species.axisMeasures.map(k=>option(k,withUnit(k),ax.key)).join('');
  $('path-axis').innerHTML=model.coordinateAxes.map(k=>option(k,withUnit(k),pathAxis())).join('');
  $('x-direction').value=state.xDirection;$('x-scale').value=state.xScale;
  const rounds=fixedKeys().some(k=>['cycle','pass','outer_index'].includes(k));
- $('plot-scope').innerHTML=option('current',rounds?L('当前轮次（含叠加）','Current round + pinned'):L('当前条件（含叠加）','Current condition + pinned'),state.plotScope)+option('all',rounds?L('全部已载入轮次','All loaded rounds'):L('全部已载入条件','All loaded conditions'),state.plotScope);
+ $('plot-scope').innerHTML=option('current',model.diagram?L('当前切片 + 固定切片','Current slice + pinned'):rounds?L('当前轮次','Current round'):L('当前条件','Current condition'),state.plotScope)+option('all',model.diagram?L('全部切片','All slices'):rounds?L('全部已载入轮次','All loaded rounds'):L('全部已载入条件','All loaded conditions'),state.plotScope);
  $('plot-scope').disabled=allPaths.length<2;
+ $('condition-tools').hidden=allPaths.length<2;
+ $('x-search').hidden=model.axes.length<16&&!$('x-search').value;
+ $('chart-layout').hidden=state.charts.length<2;
+ $('facet-controls').hidden=!model.facets.length;
+ $('axis-options').hidden=model.points.length<2;
+ const noConditions=allPaths.length<2,onePoint=slice.length<2;
+ document.querySelector('.scrubber').hidden=noConditions&&onePoint;
+ document.querySelector('.point-track').hidden=onePoint;
+ $('locator-details').hidden=model.points.length<2;
+ for(const row of document.querySelectorAll('.browse-line,.scan-head,.scan-track,.scan-tools,.key-hint,.playback-options'))row.hidden=noConditions;
+
 
  $('point-slider').setAttribute('aria-label',sampleOrder()?L('按采样顺序移动','Move in sample sequence'):L('图内采样点','Sample point in the plot'));
  if(sampleOrder()){
@@ -390,22 +544,38 @@ function updateBrowseControls(){const b=browseState(),key=state.browseKey,isPoin
 function selectedSeries(c=chart()){
  const ss=c.selectedSpecies.map(id=>model.bySpecies.get(id)).filter(Boolean).map(s=>({...s,key:c.measure,unit:unit(c.measure),values:s.measures[c.measure]||new Float64Array(model.points.length).fill(NaN),kind:'species'}));
  const st=c.selectedStates.map(id=>model.byState.get(id)).filter(Boolean).map(s=>({...s,kind:'state'}));
- return [...ss,...st].map(s=>{if(!state.styles[s.id]){const i=Object.keys(state.styles).length;state.styles[s.id]={color:roots[i%roots.length],dash:dashes[Math.floor(i/roots.length)%dashes.length]};}return {...s,...state.styles[s.id],color:displayColor(state.styles[s.id].color)};});
+ const els=c.selectedElements.map(id=>model.byElement.get(id)).filter(Boolean).map(e=>({id:e.id,name:e.name,key:c.elementMeasure,unit:elementUnit(c.elementMeasure),values:e.measures[c.elementMeasure],kind:'element'}));
+ return [...ss,...els,...st].map(s=>{if(!state.styles[s.id]){const i=Object.keys(state.styles).length;state.styles[s.id]={color:roots[i%roots.length],dash:dashes[Math.floor(i/roots.length)%dashes.length]};}return {...s,...state.styles[s.id],color:displayColor(state.styles[s.id].color)};});
 }
-function seriesName(s){return s.kind==='state'?label(s.key):model.species.some(p=>p.name===s.name&&p.phase!==s.phase)?s.name+' ['+phaseLabel(s.phase)+']':s.name;}
-function libraryMatches(){const c=chart(),query=c.queries[c.tab].trim().toLocaleLowerCase(),selected=c.tab==='species'?c.selectedSpecies:c.selectedStates;return (c.tab==='species'?model.species:model.statuses).filter(s=>(c.tab!=='species'||!c.phase||s.phase===c.phase)&&(!c.selectedOnly||selected.includes(s.id))&&(!query||[s.name,s.key,s.phase,c.tab==='states'?label(s.key):phaseLabel(s.phase)].join(' ').toLocaleLowerCase().includes(query)));}
+function seriesCaption(s){return s.kind==='element'?elementLabel(s.key):label(s.key);}
+function scaleKey(s){return s.kind==='element'?'elements':s.kind==='species'?'species':s.id;}
+function seriesName(s){return s.kind==='element'?s.name:s.kind==='state'?label(s.key):model.species.some(p=>p.name===s.name&&p.phase!==s.phase)?s.name+' ['+phaseLabel(s.phase)+']':s.name;}
+function selectionKey(c){return c.tab==='elements'?'selectedElements':c.tab==='species'?'selectedSpecies':'selectedStates';}
+function libraryMatches(){
+ const c=chart(),query=c.queries[c.tab].trim().toLocaleLowerCase(),selected=c[selectionKey(c)];
+ const rows=c.tab==='species'?model.species:c.tab==='elements'?model.elements:model.statuses;
+ return rows.filter(s=>(c.tab!=='species'||!c.phase||s.phase===c.phase)&&(!c.selectedOnly||selected.includes(s.id))&&(!query||[s.name,s.key,s.phase,c.tab==='states'?label(s.key):s.phase?phaseLabel(s.phase):''].join(' ').toLocaleLowerCase().includes(query)));
+}
 function renderLibrary(){
- const c=chart();$('active-chart').innerHTML=state.charts.map(x=>option(x.id,chartName(x),c.id)).join('');$('selected-count').textContent=(c.selectedSpecies.length+c.selectedStates.length)+' '+L('已选','selected');
- for(const tab of ['species','states']){$('tab-'+tab).classList.toggle('active',c.tab===tab);$('tab-'+tab).setAttribute('aria-selected',c.tab===tab);}
+ const c=chart();$('active-chart').innerHTML=state.charts.map(x=>option(x.id,chartName(x),c.id)).join('');$('selected-count').textContent=(c.selectedSpecies.length+c.selectedElements.length+c.selectedStates.length)+' '+L('已选','selected');
+ $('active-chart').hidden=state.charts.length<2;
+ $('editing-summary').hidden=state.charts.length<2;
+ $('tab-elements').hidden=!model.elements.length;
+ $('element-options').hidden=c.tab!=='elements';
+ $('no-basis').hidden=!!model.elements.length||!rawPayload?.metadata?.runtime_version;
+ $('element-measure').innerHTML=(model.elements[0]?.axisMeasures||[]).map(k=>option(k,elementOption(k),c.elementMeasure)).join('');
+ $('element-measure').title=model.elements.length?elementTitle(c.elementMeasure):'';
+ $('element-hint').textContent=c.elementMeasure==='ppm_solution'?L('按每千克溶液计算','Per kg of solution'):['molal','mmolal','mg_kg_water'].includes(c.elementMeasure)?L('按每千克水计算','Per kg of water'):c.elementMeasure==='solid_delta_mol'?L('平衡后固相减去输入固相','Final solids minus inlet solids'):'';
+ for(const tab of ['species','elements','states']){$('tab-'+tab).classList.toggle('active',c.tab===tab);$('tab-'+tab).setAttribute('aria-selected',c.tab===tab);}
  if($('search').value!==c.queries[c.tab])$('search').value=c.queries[c.tab];$('selected-only').checked=c.selectedOnly;
  $('species-options').classList.toggle('hide',c.tab!=='species');$('measure').innerHTML=model.measures.map(k=>option(k,withUnit(k),c.measure)).join('');$('measure').disabled=!model.measures.length;
  $('phase-filter').innerHTML=option('',L('全部相','All phases'),c.phase)+unique(model.species.map(s=>s.phase)).filter(Boolean).map(p=>option(p,phaseLabel(p),c.phase)).join('');
- const items=libraryMatches(),selected=c.tab==='species'?c.selectedSpecies:c.selectedStates;$('match-count').textContent=items.length+' '+L('项','items');
+ const items=libraryMatches(),selected=c[selectionKey(c)];$('match-count').textContent=items.length+' '+L('项','items');
  $('select-matches').disabled=!items.length;$('clear-selection').disabled=!selected.length;
- $('library-list').innerHTML=items.length?items.map(s=>`<label class="choice ${selected.includes(s.id)?'selected':''}"><input type="checkbox" data-select="${esc(s.id)}" ${selected.includes(s.id)?'checked':''}><span class="choice-text"><span class="choice-name">${esc(c.tab==='states'?label(s.key):s.name)}</span><span class="choice-sub">${esc(c.tab==='species'?phaseLabel(s.phase):(s.unit||''))}${c.tab==='species'&&unavailableMeasure(s,c.measure)?' · '+L('此指标仅用于水相','aqueous-only quantity'):''}</span></span></label>`).join(''):`<div class="empty" style="padding:22px 8px">${L('没有匹配项','No matches')}</div>`;
+ $('library-list').innerHTML=items.length?items.map(s=>`<label class="choice ${selected.includes(s.id)?'selected':''}"><input type="checkbox" data-select="${esc(s.id)}" ${selected.includes(s.id)?'checked':''}><span class="choice-text"><span class="choice-name">${esc(c.tab==='states'?label(s.key):s.name)}</span><span class="choice-sub">${esc(c.tab==='species'?phaseLabel(s.phase):c.tab==='elements'&&['H','O'].includes(s.name)&&model.elements[0]?.axisMeasures.includes('molal')?L('含溶剂','Includes solvent'):(s.unit||''))}${c.tab==='species'&&unavailableMeasure(s,c.measure)?' · '+L('此指标仅用于水相','aqueous-only quantity'):''}</span></span></label>`).join(''):`<div class="empty" style="padding:22px 8px">${L('没有匹配项','No matches')}</div>`;
 }
 function selectChart(id){if(state.activeChart===id)return;const viewport=captureViewport();stop();cancelPointer();state.activeChart=id;state.changeSeries='';state.changePage=0;renderLibrary();document.querySelectorAll('.figure').forEach(e=>e.classList.toggle('active',e.dataset.figure===id));renderLocator();updatePoint();restoreViewport(viewport);}
-function addChart(duplicate=false){stop();const c=duplicate?copy(chart()):newChart();if(duplicate){c.id='chart-'+(++chartSerial);c.title=chart().title;c.copySuffix=!!c.title;}state.charts.push(c);state.activeChart=c.id;state.changeSeries='';state.changePage=0;render(false);document.querySelector(`[data-figure="${c.id}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'});}
+function addChart(duplicate=false){stop();const c=duplicate?copy(chart()):newChart();if(duplicate){c.id='chart-'+(++chartSerial);c.title=chart().title;c.copySuffix=!!c.title;overlays=overlays.concat(overlays.filter(o=>o.chart===chart().id).map(o=>({...o,id:String(++overlayId),chart:c.id})));}state.charts.push(c);state.activeChart=c.id;state.changeSeries='';state.changePage=0;render(false);document.querySelector(`[data-figure="${c.id}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'});}
 
 // Each custom figure can hold a multi-species lane plus separately scaled state
 // lanes. Different units never share a raw Y-axis. All figures share X and cursor.
@@ -415,6 +585,10 @@ function yDomain(values,log,mode='context'){
   if(log){if(hi-lo<1){const mid=lo/2+hi/2;lo=mid-.5;hi=mid+.5;}}
   else{lo=Math.min(0,lo);hi=Math.max(0,hi);}
  }
+ if(mode==='detail'&&hi-lo<1e-12*Math.max(Math.abs(hi),Math.abs(lo))){
+  const pad=log?.1:Math.max(Math.abs(hi),Math.abs(lo))*.025;
+  return [lo-pad,hi+pad];
+ }
  const span=hi-lo;let pad=finite(span)?span*.06:Math.max(Math.abs(lo),Math.abs(hi))*.06;
  if(!pad)pad=log?.25:Math.abs(lo)*.03||.05;
  const bound=v=>finite(v)?v:(v<0?-Number.MAX_VALUE:Number.MAX_VALUE);
@@ -423,7 +597,7 @@ function yDomain(values,log,mode='context'){
 function captureViewport(){
  const scroller=$('chart-scroll'),box=scroller?.getBoundingClientRect();
  const anchor=box?[...document.querySelectorAll('.figure')].find(e=>e.getBoundingClientRect().bottom>box.top+40):null;
- return {openDetails:['bookmarks-details','all-values-details'].filter(id=>$(id)?.open),legendScroll:[...document.querySelectorAll('.legend')].map(e=>({figure:e.closest('.figure').dataset.figure,panel:e.closest('.lane').dataset.panel,top:e.scrollTop})),positions:['chart-scroll','library-list'].map(id=>({id,top:$(id)?.scrollTop||0,left:$(id)?.scrollLeft||0})),inspector:document.querySelector('.inspector')?.scrollTop||0,windowX:scrollX,windowY:scrollY,anchor:anchor?{id:anchor.dataset.figure,top:anchor.getBoundingClientRect().top-box.top}:null,details:[...document.querySelectorAll('.figure-settings[open]')].map(e=>e.closest('.figure').dataset.figure),plots:[...document.querySelectorAll('.plot-viewport')].map(e=>({key:e.dataset.viewkey,left:e.scrollLeft}))};
+ return {openDetails:['bookmarks-details','all-values-details','locator-details','axis-options'].filter(id=>$(id)?.open),legendScroll:[...document.querySelectorAll('.legend')].map(e=>({figure:e.closest('.figure').dataset.figure,panel:e.closest('.lane').dataset.panel,top:e.scrollTop})),positions:['chart-scroll','library-list'].map(id=>({id,top:$(id)?.scrollTop||0,left:$(id)?.scrollLeft||0})),inspector:document.querySelector('.inspector')?.scrollTop||0,windowX:scrollX,windowY:scrollY,anchor:anchor?{id:anchor.dataset.figure,top:anchor.getBoundingClientRect().top-box.top}:null,details:[...document.querySelectorAll('.figure-settings[open]')].map(e=>e.closest('.figure').dataset.figure),plots:[...document.querySelectorAll('.plot-viewport')].map(e=>({key:e.dataset.viewkey,left:e.scrollLeft}))};
 }
 // Language changes rebuild labels while retaining an unfinished import or title edit.
 function captureDialogDraft(){
@@ -454,19 +628,49 @@ function restoreViewport(v){
  if(scrollX!==v.windowX||scrollY!==v.windowY)scrollTo(v.windowX,v.windowY);
 }
 function axisTicks(range,log=false){const [lo,hi]=range;if(log&&hi-lo>=1){const step=Math.max(1,Math.ceil((hi-lo)/6)),out=[];for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)out.push(v);return out;}const raw=(hi-lo)/4,base=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(v=>v*base>=raw)||10)*base;if(!finite(step)||step===0)return [lo,hi];const first=Math.ceil(lo/step)*step,out=[];for(let i=0;i<12;i++){const v=first+i*step;if(v>hi+step*1e-8)break;out.push(Math.abs(v)<step*1e-10?0:v);}return out;}
+// Never expand floating-point noise to a full axis. The original values remain
+// available for inspection and CSV, including very small concentrations.
+function horizontalRange(lo,hi,log){
+ const span=hi-lo,magnitude=Math.max(Math.abs(lo),Math.abs(hi));
+ const constant=span<=(log?1:magnitude)*1e-10;
+ const pad=constant?(log?.15:magnitude*.02||.5):finite(span)?span*.035:magnitude*.04;
+ const bound=v=>finite(v)?v:(v<0?-Number.MAX_VALUE:Number.MAX_VALUE);
+ return {lo:bound(lo-pad),hi:bound(hi+pad),constant};
+}
+function horizontalTicks(lo,hi,log,xp,width,height){
+ const ticks=axisTicks([lo,hi],log).map(t=>log?10**t:t).filter(x=>finite(x)&&(!log||x>0));
+ let labels;
+ for(let d=5;d<=15;d++){
+  labels=ticks.map(x=>nice(x,d));
+  if(new Set(labels).size===ticks.length)break;
+ }
+ // Reserve room at the SVG edges and skip colliding labels on compact cards.
+ let last=0,html='';const seen=new Set();
+ for(const {x,text} of ticks.map((v,i)=>({x:xp(v),text:labels[i]})).sort((a,b)=>a.x-b.x)){
+  const half=text.length*3.6+3,center=clamp(x,half,width-half);
+  if(!finite(center)||seen.has(text)||last>center-half)continue;
+  seen.add(text);last=center+half+6;
+  html+=`<text class="x-tick" x="${center}" y="${height+19}" text-anchor="middle">${esc(text)}</text>`;
+ }
+ return html;
+}
 function seriesPaths(series){
  const groups=shownPaths();return groups.flatMap(g=>{const current=g.indices===slice,original=allPaths.indexOf(g),pin=matchingPins().find(p=>fixedKeys().every(k=>same(g.fixed[k],p.fixed[k]))),suffix=state.plotScope==='all'?'condition-'+original:current?'current':pin?.id||'condition-'+original;
  return series.map(s=>({...s,indices:g.indices,curveId:s.id+'|'+suffix,pathLabel:current?L('当前','Current')+' · '+pathName(g.fixed):pathName(g.fixed),pathIndex:current?0:original+1,showPathLabel:groups.length>1,dash:current?s.dash:(s.dash?s.dash+' 1 ':'')+(dashes[(original+1)%dashes.length]||'10 3')}));});
 }
 
 function renderPlots(){
+ if(model)renderWorkspaceScope();
  if(state.xScale==='log'&&state.zoom?.some(v=>v<=0))state.zoom=null;
  const viewport=captureViewport();clearCurveHover();
  plotSpecs=[];$('reset-zoom').disabled=!state.zoom;$('zoom-near').disabled=slice.length<3;$('plots').classList.toggle('two',state.layout==='two');
- $('plots').innerHTML=state.charts.map(c=>`<article class="figure ${state.activeChart===c.id?'active':''}" data-figure="${c.id}"><header class="figure-head"><button class="figure-title" data-edit-chart="${c.id}" title="${L('选择此图进行编辑','Select this figure to edit')}">${esc(chartName(c))}</button><button class="quiet small" data-rename="${c.id}">${L('改名','Rename')}</button><button class="quiet small" data-duplicate="${c.id}">${L('复制','Copy')}</button><button class="quiet small" data-export-figure="${c.id}" title="${L('导出含标题、图例、条件的矢量图','Export vector figure with title, legend and conditions')}">SVG</button><button class="quiet small" data-collapse="${c.id}" aria-label="${c.collapsed?L('展开图','Expand figure'):L('收起图','Collapse figure')}">${c.collapsed?'▸':'▾'}</button></header><div class="figure-body ${c.collapsed?'hide':''}"><details class="figure-settings"><summary>${L('图设置','Figure settings')}</summary><div class="row wrap"><label class="row">${L('图内布局','Series layout')}<select data-display-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('图内呈现方式','Display mode'))}">${option('overlay',L('同图叠加 · 原值多轴','Overlay · raw values / axes'),c.displayMode)}${option('separate',L('分行显示','Separate lanes'),c.displayMode)}</select></label><label class="row">${L('纵轴尺度','Y-axis scale')}<select data-range-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('纵轴尺度策略','Y-range policy'))}">${option('context',L('基准尺度 · 保留数值背景','Context scale · retain magnitude'),c.rangeMode)}${option('detail',L('局部放大 · 查看细微变化','Detail scale · inspect small changes'),c.rangeMode)}</select></label><label class="row">${L('数据呈现','Marks')}<select data-mark-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('数据呈现','Marks'))}">${option('auto',L('自动 · 性质关系用散点','Auto · scatter for properties'),c.markMode)}${option('scatter',L('散点 · 每点一组 X/Y','Scatter · paired X/Y'),c.markMode)}${option('path',L('按采样顺序连线','Connect in sample sequence'),c.markMode)}</select></label><label class="row">${L('高度','Height')}<select data-size="${c.id}">${option('compact',L('紧凑','Compact'),c.size)}${option('normal',L('常规','Normal'),c.size)}${option('large',L('加大','Large'),c.size)}</select></label><label class="row">${L('纵轴范围','Y range')}<select data-scope="${c.id}">${option('path',L('当前视野','Visible data'),c.scaleScope)}${option('global',L('当前情景全部条件','All scenario conditions'),c.scaleScope)}</select></label><button class="small" data-reorder="${c.id}" data-delta="-1" ${state.charts[0]===c?'disabled':''}>↑</button><button class="small" data-reorder="${c.id}" data-delta="1" ${state.charts.at(-1)===c?'disabled':''}>↓</button><button class="small quiet" data-delete-chart="${c.id}">${L('删除此图','Delete figure')}</button></div></details><div class="lanes"></div><div class="figure-context">${esc(scatterChart(c)?L('散点：每点的 X 与 Y 来自同一次计算。','Scatter: each X/Y pair is one saved calculation.'):L('沿采样顺序连线，不跨条件连接。','Connected in sample order, separately for each condition.'))} ${shownPointIds().length} ${L('个采样点','samples')} · ${state.plotScope==='all'?L('全部已载入条件；上下键切当前轮次，左右键沿当前路径','All loaded conditions; ↑ ↓ select a round, ← → follow its path'):esc(pathName())}${metricAxis()?' · '+esc(L('顺序：','Sequence: ')+label(pathAxis())):''}</div></div></article>`).join('');
+ $('plots').innerHTML=state.charts.map(c=>`<article class="figure ${state.activeChart===c.id?'active':''}" data-figure="${c.id}"><header class="figure-head"><button class="figure-title" data-edit-chart="${c.id}" title="${L('选择此图进行编辑','Select this figure to edit')}">${esc(chartName(c))}</button><button class="quiet small" data-export-figure="${c.id}" title="${L('导出含标题、图例、条件的矢量图','Export vector figure with title, legend and conditions')}">SVG</button><button class="quiet small" data-collapse="${c.id}" aria-label="${c.collapsed?L('展开图','Expand figure'):L('收起图','Collapse figure')}">${c.collapsed?'▸':'▾'}</button></header><div class="figure-body ${c.collapsed?'hide':''}"><details class="figure-settings"><summary>${L('图设置','Figure settings')}</summary><div class="row wrap"><label class="row">${L('图内布局','Series layout')}<select data-display-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('图内呈现方式','Display mode'))}">${option('overlay',L('同图叠加 · 原值多轴','Overlay · raw values / axes'),c.displayMode)}${option('separate',L('分行显示','Separate lanes'),c.displayMode)}</select></label><label class="row">${L('纵轴尺度','Y-axis scale')}<select data-range-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('纵轴尺度策略','Y-range policy'))}">${option('context',L('基准尺度 · 保留数值背景','Context scale · retain magnitude'),c.rangeMode)}${option('detail',L('局部放大 · 查看细微变化','Detail scale · inspect small changes'),c.rangeMode)}</select></label><label class="row">${L('数据呈现','Marks')}<select data-mark-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('数据呈现','Marks'))}">${option('auto',L('自动 · 性质关系用散点','Auto · scatter for properties'),c.markMode)}${option('scatter',L('散点 · 每点一组 X/Y','Scatter · paired X/Y'),c.markMode)}${option('path',L('按采样顺序连线','Connect in sample sequence'),c.markMode)}</select></label><label class="row">${L('高度','Height')}<select data-size="${c.id}">${option('compact',L('紧凑','Compact'),c.size)}${option('normal',L('常规','Normal'),c.size)}${option('large',L('加大','Large'),c.size)}</select></label><label class="row">${L('纵轴范围','Y range')}<select data-scope="${c.id}">${option('path',L('当前视野','Visible data'),c.scaleScope)}${option('global',L('当前情景全部条件','All scenario conditions'),c.scaleScope)}</select></label><button class="quiet small" data-rename="${c.id}">${L('改名','Rename')}</button><button class="quiet small" data-duplicate="${c.id}">${L('复制','Copy')}</button><button class="small" data-reorder="${c.id}" data-delta="-1" ${state.charts[0]===c?'disabled':''}>↑</button><button class="small" data-reorder="${c.id}" data-delta="1" ${state.charts.at(-1)===c?'disabled':''}>↓</button><button class="small quiet" data-delete-chart="${c.id}">${L('删除此图','Delete figure')}</button>${overlays.some(o=>o.chart===c.id)?'<button class="small quiet" data-clear-overlays="'+c.id+'">'+L('清除此图所有叠加数据','Clear all overlays in this figure')+'</button>':''}</div></details><div class="lanes"></div><div class="figure-context">${esc(scatterChart(c)?L('散点：每点的 X 与 Y 来自同一次计算。','Scatter: each X/Y pair is one saved calculation.'):L('沿采样顺序连线，不跨条件连接。','Connected in sample order, separately for each condition.'))} ${shownPointIds().length} ${L('个采样点','samples')} · ${state.plotScope==='all'?L('全部已载入条件；上下键切当前轮次，左右键沿当前路径','All loaded conditions; ↑ ↓ select a round, ← → follow its path'):esc(pathName())}${metricAxis()?' · '+esc(L('顺序：','Sequence: ')+label(pathAxis())):''}</div></div></article>`).join('');
  for(const c of state.charts){const article=document.querySelector(`[data-figure="${c.id}"]`),target=article.querySelector('.lanes'),series=selectedSeries(c);if(c.collapsed)continue;
-  if(!series.length){target.innerHTML=`<div class="empty"><svg class="onboard-art" viewBox="0 0 180 70" aria-hidden="true"><path d="M3 61H177M3 61V5" fill="none" stroke="#d5dfe6"/><path d="M8 47L35 44L62 38L89 13L116 21L143 24L173 19" fill="none" stroke="#3376b9" stroke-width="2"/><path d="M8 17L35 21L62 28L89 36L116 38L143 47L173 48" fill="none" stroke="#c77943" stroke-width="2" stroke-dasharray="5 3"/></svg><h2>${L('把你关心的量放进来','Choose what you want to compare')}</h2><p>${L('点击此图任意空白处或绘图区，然后在左侧勾选 species 或系统状态。再添加一张图，可独立选择其他量。','Select this figure, then choose species or system states on the left. Add another figure to explore different quantities independently.')}</p></div>`;continue;}
-  const groups=[],ss=series.filter(s=>s.kind==='species'),st=series.filter(s=>s.kind==='state');if(ss.length)groups.push({id:'species',title:withUnit(c.measure),series:ss});st.forEach(s=>groups.push({id:s.id,title:withUnit(s.key),series:[s]}));
+  if(!series.length){target.innerHTML=`<div class="empty"><svg class="onboard-art" viewBox="0 0 180 70" aria-hidden="true"><path d="M3 61H177M3 61V5" fill="none" stroke="#d5dfe6"/><path d="M8 47L35 44L62 38L89 13L116 21L143 24L173 19" fill="none" stroke="#3376b9" stroke-width="2"/><path d="M8 17L35 21L62 28L89 36L116 38L143 47L173 48" fill="none" stroke="#c77943" stroke-width="2" stroke-dasharray="5 3"/></svg><h2>${L('选择纵轴','Choose a Y quantity')}</h2><p>${L('在左侧勾选要绘制的量。','Choose quantities in the left panel to plot them.')}</p></div>`;continue;}
+  const groups=[],ss=series.filter(s=>s.kind==='species'),els=series.filter(s=>s.kind==='element'),st=series.filter(s=>s.kind==='state');
+  if(ss.length)groups.push({id:'species',title:withUnit(c.measure),series:ss});
+  if(els.length)groups.push({id:'elements',title:elementTitle(c.elementMeasure),series:els});
+  st.forEach(s=>groups.push({id:s.id,title:withUnit(s.key),series:[s]}));
   if(c.displayMode==='overlay'&&groups.length>2)article.style.gridColumn='1 / -1';
   const unavailable=ss.filter(s=>unavailableMeasure(s,c.measure)),alternative=alternativeMeasure(c);
   const quantityNote=unavailable.length?`<div class="plot-note quantity-note">${esc(unavailable.map(s=>s.name).join('、'))} · ${L('质量摩尔浓度仅用于水相；固相与气相请查看已输出的物质的量或活度。','Molality applies to aqueous species; use the recorded amount or activity for solids and gases.')}${alternative?` <button class="small" data-use-measure="${c.id}" data-measure="${esc(alternative)}">${L('改看','Show')} ${esc(withUnit(alternative))}</button>`:''}</div>`:'';
@@ -475,6 +679,221 @@ function renderPlots(){
  }
  restoreViewport(viewport);
 }
+// Session-only comparisons are keyed by physical position, never by sorted row or X value.
+let overlays=[],overlayId=0;
+function addObservations(message){
+ if(!Array.isArray(message.points)||!message.points.length)return;
+ let c=message.chartId?state.charts.find(v=>v.id===message.chartId):chart();
+ if(!c)return;
+ const {metric,element,species}=message;
+ const options=element?model.elements.filter(s=>s.name===element&&s.axisMeasures.includes(metric)):species?model.species.filter(s=>s.name===species&&s.axisMeasures.includes(metric)):model.statuses.filter(s=>s.key===metric);
+ if(options.length!==1){toast(L('此页没有匹配的数值类型。','No matching quantity on this page.'));return;}
+ const target=options[0],coords=new Map();
+ for(const p of message.points){
+  if(!Number.isSafeInteger(p?.pass)||!Number.isSafeInteger(p.step)||!finite(p.observed))continue;
+  const k=p.pass+':'+p.step;
+  if(!coords.has(k))coords.set(k,[]);
+  coords.get(k).push({value:p.observed,controlled:!!p.controlled});
+ }
+ if(!coords.size)return;
+ stop();
+ const selection=element?'selectedElements':species?'selectedSpecies':'selectedStates',measure=element?'elementMeasure':species?'measure':null;
+ if(measure&&c[selection].length&&c[measure]!==metric){
+  const sibling=overlays.find(o=>o.origin===message.chartId&&o.series===target.id&&o.metric===metric);
+  c=state.charts.find(v=>v.id===sibling?.chart&&v[measure]===metric&&v[selection].includes(target.id));
+  if(!c){c=newChart();state.charts.push(c);}
+ }
+ if(measure)c[measure]=metric;
+ c.tab=element?'elements':species?'species':'states';
+ c[selection]=unique([...c[selection],target.id]);c.collapsed=false;c.hidden=c.hidden.filter(k=>!k.startsWith(target.id+'|'));
+ state.activeChart=c.id;
+ const title=typeof message.label==='string'?message.label.trim().slice(0,140):'';
+ overlays=overlays.filter(o=>o.run||!(o.chart===c.id&&o.series===target.id&&o.metric===metric&&o.title===title));
+ overlays.push({id:String(++overlayId),chart:c.id,origin:message.chartId,series:target.id,metric,title,coords});
+ render(false);
+ if(state.charts.length>1)document.querySelector(`[data-figure="${c.id}"]`)?.scrollIntoView({block:'nearest'});
+}
+// Observations attach to a baseline point. Other runs have their own X/Y pairs.
+// Only plot data is portable. Folder paths and desktop requests never enter the view.
+const runPalette=['#b24d20','#854eb2','#188375','#b83775','#537b24','#5e658e'];
+function curveAxis(){
+ const key=model.byAxis.get(state.axis)?.key||state.axis;
+ if(['temperature_c','pressure_bar','step'].includes(key))return key;
+ if(key==='step_index')return 'step';
+ if(key==='inner_value'||key==='outer_value'){
+  const kind=model.loopAxes?.[key.split('_')[0]]?.target?.kind;
+  if(kind==='temperature')return 'temperature_c';
+  if(kind==='pressure')return 'pressure_bar';
+ }
+ return null;
+}
+function normalizeRun(run){
+ if(!object(run)||typeof run.id!=='string'||!run.id||run.id.length>128||/[\\/]/.test(run.id)||!Array.isArray(run.points))return null;
+ const samples=run.points.map(p=>{
+  if(!Number.isSafeInteger(p?.step)||p.step<1)return null;
+  return {step:p.step,temperature_c:finite(p.temperature_c)?p.temperature_c:null,pressure_bar:finite(p.pressure_bar)?p.pressure_bar:null,
+   value:finite(p.value)&&!p.error?p.value:null,controlled:!!p.controlled};
+ });
+ if(!samples.some(p=>finite(p?.value)))return null;
+ const warnings=Array.isArray(run.warnings)?unique(run.warnings.filter(w=>['database','runtime','unverified','partial','execution','controlled'].includes(w))):[];
+ return {id:run.id,points:samples,warnings};
+}
+// A column is indexed by the saved sample order, never by its (possibly repeated) X value.
+function propertyColumn(raw){
+ return raw.points.map(p=>finite(p?.x_value)&&!p.x_error?p.x_value:null);
+}
+function sameSamples(a,b){
+ return a.points.length===b.points.length&&a.points.every((p,i)=>{
+  const q=b.points[i];
+  return p===q||!!p&&!!q&&p.step===q.step&&p.temperature_c===q.temperature_c&&p.pressure_bar===q.pressure_bar&&p.value===q.value&&p.controlled===q.controlled;
+ });
+}
+function readColumns(row,run){
+ const columns=new Map();
+ // v0.25.0 stored a single property coordinate on each sample.
+ if(model.byAxis.has(row.xAxis))columns.set(row.xAxis,propertyColumn(row.run));
+ if(Array.isArray(row.xColumns))for(const pair of row.xColumns){
+  if(!Array.isArray(pair))continue;
+  const [axis,values]=pair;
+  if(!model.byAxis.has(axis)||!Array.isArray(values)||values.length!==run.points.length)continue;
+  if(values.some((x,i)=>finite(x)&&finite(run.points[i]?.value)))columns.set(axis,values.map(x=>finite(x)?x:null));
+ }
+ return columns;
+}
+function addRunCurves(message){
+ const c=state.charts.find(c=>c.id===message.chartId),cycle=message.cycle||1;
+ if(!c||!Array.isArray(message.runs)||!Number.isSafeInteger(cycle)||cycle<1)return;
+ if(message.axis&&message.axis!==state.axis){toast(L('横轴已改变，请重新添加。','The X axis has changed. Add the run again.'));return;}
+ const target=selectedSeries(c).find(s=>s.key===message.metric&&
+   (s.kind==='element'?s.name===message.element:s.kind==='species'?s.name===message.species:!message.element&&!message.species));
+ if(!target){toast(L('所选指标已更改，请重新选择。','The quantity has changed. Select it again.'));return;}
+ const next=[...overlays];
+ for(const raw of message.runs){
+  const run=normalizeRun(raw);
+  if(!run){toast(L('无法读取比较结果。','Could not load the comparison data.'));return;}
+  const title=String(raw.name||'').split(/[\\/]/).pop().trim().slice(0,140)||run.id.slice(0,8);
+  const index=next.findIndex(o=>o.run?.id===run.id&&o.chart===c.id&&o.series===target.id&&o.metric===target.key&&o.cycle===cycle);
+  const previous=next[index];
+  // Copy on write: duplicated figures and failed batch additions must retain their own coordinates.
+  const xColumns=new Map(previous&&sameSamples(previous.run,run)?previous.xColumns:[]);
+  if(message.hasX){
+   const values=propertyColumn(raw);
+   if(!model.byAxis.has(state.axis)||!values.some((x,i)=>finite(x)&&finite(run.points[i]?.value))){
+    toast(L('此横轴没有可配对的数据。','No paired values for this X axis.'));return;
+   }
+   xColumns.set(state.axis,values);
+  }
+  const item={xColumns,id:previous?.id??String(++overlayId),chart:c.id,series:target.id,metric:target.key,cycle,title,run};
+  if(index<0)next.push(item);else next[index]=item;
+ }
+ if(next.filter(o=>o.run&&o.chart===c.id&&o.series===target.id&&o.metric===target.key&&o.cycle===cycle).length>5){
+  toast(L('每条曲线最多比较 5 组其他结果，请先移除一组。','Remove a comparison first. Each curve supports five other runs.'));return;
+ }
+ stop();overlays=next;c.collapsed=false;state.activeChart=c.id;
+ c.hidden=c.hidden.filter(k=>!k.startsWith(target.id+'|'));
+ render(false);
+}
+function chartOverlays(){
+ return overlays.filter(o=>state.charts.some(c=>c.id===o.chart));
+}
+function savedOverlays(){
+ return chartOverlays().map(o=>{
+  const base={chart:o.chart,series:o.series,metric:o.metric,title:o.title};
+  if(o.run)return {...base,cycle:o.cycle,run:o.run,xColumns:Array.from(o.xColumns)};
+  return {...base,coords:Array.from(o.coords)};
+ });
+}
+function restoreOverlays(items){
+ const out=[];
+ if(!Array.isArray(items)||model.diagram)return out;
+ for(const row of items){
+  if(!object(row)||!state.charts.some(c=>c.id===row.chart))continue;
+  const {chart,series,metric,cycle}=row;
+  const target=model.byElement.get(series)||model.bySpecies.get(series)||model.byState.get(series);
+  if(!target||!(target.axisMeasures?target.axisMeasures.includes(metric):target.key===metric))continue;
+  const title=typeof row.title==='string'?row.title.slice(0,140):'';
+  const item={id:String(++overlayId),chart,series,metric,title};
+  if(row.run){
+   const run=normalizeRun(row.run);
+   if(run&&Number.isSafeInteger(cycle)&&cycle>0)out.push({...item,run,cycle,xColumns:readColumns(row,run)});
+  }else if(Array.isArray(row.coords)){
+   const coords=new Map();
+   for(const pair of row.coords){
+    if(!Array.isArray(pair)||typeof pair[0]!=='string'||!/^[1-9]\d*:[1-9]\d*$/.test(pair[0])||!Array.isArray(pair[1]))continue;
+    const points=pair[1].filter(p=>finite(p?.value)).map(p=>({value:p.value,controlled:p.controlled===true}));
+    if(points.length)coords.set(pair[0],points);
+   }
+   if(coords.size)out.push({...item,coords});
+  }
+ }
+ return out;
+}
+function overlayNeedsX(){
+ return metricAxis()&&!['temperature_c','pressure_bar','inner_value','outer_value'].includes(model.byAxis.get(state.axis).key);
+}
+function roundOf(i){const p=model.points[i];return Number(p.pass??p.cycle??1);}
+function runCoordinate(o){
+ const key=curveAxis();
+ if(key)return p=>p?.[key];
+ const column=o.xColumns.get(state.axis);
+ return column?(_,i)=>column[i]:null;
+}
+function curveOnAxis(o,c,series,rounds){
+ return o.run&&o.chart===c.id&&rounds.has(o.cycle)&&series.some(s=>s.id===o.series&&s.key===o.metric);
+}
+function overlayValues(c,series,visible,inView,log,xlo,xhi){
+ const rounds=new Set(shownPointIds().map(roundOf));
+ return overlays.filter(o=>o.chart===c.id&&series.some(s=>s.id===o.series&&s.key===o.metric)
+   &&(o.run?runCoordinate(o)&&rounds.has(o.cycle):!overlayNeedsX())).map((o,_,list)=>{
+  const path=series.find(s=>s.id===o.series),samples=[];
+  let text=(o.title||L('实测','Measured'))+' · '+seriesName(path);
+  const color=displayColor(runPalette[(Number(o.id)-1)%runPalette.length]);
+  let excluded=0;
+  if(o.run){
+   if(list.some(other=>other!==o&&other.run&&other.title===o.title&&other.series===o.series&&other.cycle===o.cycle)||rawPayload.name===o.title)text+=' · '+o.run.id.slice(0,8);
+   if(rounds.size>1||o.cycle>1)text+=L(' · 第 '+o.cycle+' 轮',' · Round '+o.cycle);
+   const values=[],points=[],coordinate=runCoordinate(o);
+   for(const [i,p] of o.run.points.entries()){
+    const x=coordinate(p,i),v=p?.value;
+    if(!finite(x)||!finite(v)){points.push(null);continue;}
+    if((state.xScale==='log'&&x<=0)||(log&&v<=0)){excluded++;points.push(null);continue;}
+    const sample={...p,x};
+    points.push(sample);
+    if(x>=xlo&&x<=xhi)samples.push(sample);
+    if(c.scaleScope==='global'||(x>=xlo&&x<=xhi))values.push(v);
+   }
+   return {...o,text,color,samples,points,values,excluded};
+  }
+  const lookup=i=>{const p=model.points[i];return o.coords.get((p.pass??p.cycle)+':'+(p.step??p.step_index));};
+  for(const s of visible)if(s.id===o.series)for(const i of s.indices)if(inView(i)){
+   for(const r of lookup(i)||[]){if(log&&r.value<=0){excluded++;continue;}samples.push({i,x:xValue(i),...r});}
+  }
+  const values=c.scaleScope==='global'&&visible.some(s=>s.id===o.series)?rowsInFacet.flatMap(i=>(lookup(i)||[]).map(r=>r.value)):samples.map(p=>p.value);
+  return {...o,text,color,samples,values,excluded};
+ });
+}
+function baselineCaption(s){
+ const compared=s.axis.observations.some(o=>o.run&&o.series===s.id);
+ return (compared?(rawPayload.name||L('当前模拟','Current run'))+' · ':'')+seriesName(s);
+}
+function overlayCaption(axis,overlay){
+ return (axis.tag?axis.tag+' · ':'')+overlay.text+' ('+overlay.samples.length+')';
+}
+function overlayNote(axes){
+ const items=axes.flatMap(a=>a.observations);
+ if(!items.length)return '';
+ const notes=[];
+ const warnings=new Set(items.flatMap(o=>o.run?.warnings||[]));
+ if(items.some(o=>!o.run))notes.push(L('实测点按轮次和步号定位','Measurements placed by round and step'));
+ if(warnings.has('database'))notes.push(L('数据库或记录不同','Different databases or records'));
+ if(warnings.has('runtime'))notes.push(L('计算环境不同','Different runtime versions'));
+ if(warnings.has('unverified'))notes.push(L('缺少数据库校验值','Missing database hashes'));
+ if(warnings.has('execution'))notes.push(L('计算方式不同或含自定义代码','Different execution or custom code'));
+ if(warnings.has('partial'))notes.push(L('比较结果不完整，缺失处断线','Incomplete run. Gaps are not connected.'));
+ if(items.some(o=>o.samples.some(s=>s.controlled)))notes.push(L('空心标记表示约束或守恒量','Open symbols indicate controlled or conserved values'));
+ if(!items.some(o=>o.samples.length))notes.push(L('当前范围内没有匹配点','No matches in view'));
+ return notes.join(' · ');
+}
 function drawLane(c,g,containerWidth,count){
  const gi=plotSpecs.length,groups=g.axes||[g],multi=groups.length>1;
  // Additional raw quantities get additional, explicitly labelled axes.
@@ -482,12 +901,29 @@ function drawLane(c,g,containerWidth,count){
  const Lft=70,R=multi?Math.max(1,groups.length-1)*76+8:18;
  const W=Math.max(containerWidth,250+Lft+R),T=multi?28:14,B=43;
  const factor=c.size==='compact'?.76:c.size==='large'?1.4:1;
- const H=Math.round(Math.max(180,(count>1?(g.id==='species'?250:195):clamp(containerWidth*.46,260,Math.min(400,Math.max(260,$('chart-scroll').clientHeight-190))))*factor));
- const xLog=state.xScale==='log',xValues=shownPointIds().filter(drawableX).map(i=>xValue(i)),extent=xValues.length?[Math.min(...xValues),Math.max(...xValues)]:(xLog?[1,10]:[0,1]);
+ // Account for wrapped controls and the action row before sizing the SVG.
+ const scroll=$('chart-scroll'),toolbar=scroll.querySelector('.chart-toolbar');
+ const inset=(toolbar?.offsetHeight||0)+(multi?210:166);
+ const available=scroll.clientHeight-inset;
+ const height=state.charts.length===1?clamp(available,180,Math.max(320,containerWidth*.75)):clamp(containerWidth*.46,250,400);
+ const H=Math.round(Math.max(180,(count>1?(g.id==='species'||g.id==='elements'?250:195):height)*factor));
+ const xLog=state.xScale==='log',ids=shownPointIds(),xValues=ids.filter(drawableX).map(i=>xValue(i));
+ const rounds=new Set(ids.map(roundOf));
+ let lo=Infinity,hi=-Infinity;
+ for(const x of xValues){lo=Math.min(lo,x);hi=Math.max(hi,x);}
+ for(const o of overlays)if(curveOnAxis(o,c,g.series,rounds)){
+  const coordinate=runCoordinate(o);if(!coordinate)continue;
+  for(const [i,sample] of o.run.points.entries()){
+   const x=coordinate(sample,i);
+   if(!finite(x)||!finite(sample?.value)||(xLog&&x<=0))continue;
+   lo=Math.min(lo,x);hi=Math.max(hi,x);
+  }
+ }
+ const extent=finite(lo)?[lo,hi]:(xLog?[1,10]:[0,1]);
  let xlo=state.zoom?.[0]??extent[0],xhi=state.zoom?.[1]??extent[1];
  if(xLog&&(xlo<=0||xhi<=0)){xlo=extent[0];xhi=extent[1];}
  let txlo=xLog?Math.log10(xlo):xlo,txhi=xLog?Math.log10(xhi):xhi;
- const xpad=(txhi-txlo)*.035||(xLog?.15:Math.abs(txlo)*.02||.5);txlo-=xpad;txhi+=xpad;
+ const horizontal=horizontalRange(txlo,txhi,xLog);txlo=horizontal.lo;txhi=horizontal.hi;
  xlo=xLog?10**txlo:txlo;xhi=xLog?10**txhi:txhi;
 
  const frac=(v,lo,hi)=>finite(hi-lo)?(v-lo)/(hi-lo):(v/2-lo/2)/(hi/2-lo/2);
@@ -497,8 +933,9 @@ function drawLane(c,g,containerWidth,count){
   const log=c.scales[a.id]==='log',paths=seriesPaths(a.series),visible=paths.filter(s=>!c.hidden.includes(s.curveId));
   const rawVisible=visible.flatMap(s=>s.indices.filter(inView).map(i=>s.values[i]));
   const rangeValues=c.scaleScope==='global'?a.series.filter(s=>visible.some(p=>p.id===s.id)).flatMap(s=>rowsInFacet.map(i=>s.values[i])):rawVisible;
-  const yd=yDomain(rangeValues,log,c.rangeMode),yp=v=>H-B-frac(log?Math.log10(v):v,yd[0],yd[1])*(H-T-B);
-  const axis={...a,axisId:a.id,index:j,tag:multi?'Y'+(j+1):'',log,yd,yp,color:a.series.length===1?a.series[0].color:'#687b87',paths,visible,rawVisible};
+  const observations=overlayValues(c,a.series,visible,inView,log,xlo,xhi);
+  const yd=yDomain(observations.length?[...rangeValues,...observations.flatMap(o=>o.values)]:rangeValues,log,c.rangeMode),yp=v=>H-B-frac(log?Math.log10(v):v,yd[0],yd[1])*(H-T-B);
+  const axis={...a,axisId:a.id,index:j,tag:multi?'Y'+(j+1):'',log,yd,yp,color:a.series.length===1?a.series[0].color:'#687b87',paths,visible,rawVisible,observations};
   paths.forEach(s=>{s.axis=axis;s.coords=new Map();});return axis;
  });
  const paths=axes.flatMap(a=>a.paths),visible=axes.flatMap(a=>a.visible);
@@ -515,7 +952,7 @@ function drawLane(c,g,containerWidth,count){
   svg+=`<path d="M${axisX} ${T}V${H-B}" fill="none" stroke="${a.color}" opacity=".55"/>`;
   if(multi)svg+=`<text class="axis-title" x="${axisX+(a.index?9:-9)}" y="15" text-anchor="${anchor}" style="fill:${a.color};font-weight:600">${a.tag}</text>`;
  }
- for(const tick of axisTicks([txlo,txhi],xLog)){const x=xLog?10**tick:tick;svg+=`<text class="x-tick" x="${xp(x)}" y="${H-B+19}" text-anchor="middle">${esc(nice(x,5))}</text>`;}
+ svg+=horizontalTicks(txlo,txhi,xLog,xp,W,H-B);
  svg+=`<path d="M${Lft} ${H-B}H${W-R}" fill="none" class="plot-axis" stroke="#b7c3cc"/><text class="axis-title" x="${Lft+(W-Lft-R)/2}" y="${H-4}" text-anchor="middle">${esc(withUnit(state.axis))}</text>`;
  let missing=0,nonpositive=0;const duplicates=false;
  spec.duplicates=duplicates;
@@ -538,18 +975,51 @@ function drawLane(c,g,containerWidth,count){
   }svg+='</g>';
  }
  const messages=[];
+ let overlayLegend='',markers='',curves='',measurements='';
+ for(const a of axes)for(const o of a.observations){
+  const text=overlayCaption(a,o);
+  overlayLegend+=`<button class="observed-key" data-remove-overlay="${o.id}" title="${L('移除叠加数据','Remove overlay')}"><span style="color:${o.color}">${o.run?'■':'◆'}</span>${esc(text)} ×</button>`;
+  nonpositive+=o.excluded;
+  if(!a.yd||duplicates)continue;
+  if(o.run&&!spec.scatter){
+   let d='',pen=false;
+   for(const point of o.points){
+    if(!point){pen=false;continue;}
+    const px=xp(point.x),py=a.yp(point.value);
+    if(!finite(px)||!finite(py)){pen=false;continue;}
+    d+=(pen?'L':'M')+px.toFixed(3)+','+py.toFixed(3);pen=true;
+   }
+   if(d)curves+='<path data-run-curve="'+o.id+'" clip-path="url(#clip-'+gi+')" d="'+d+'" fill="none" stroke="'+o.color+'" stroke-width="1.7"/>';
+  }
+  const dense=o.run&&o.samples.length>(W-Lft-R)/9;
+  const shape=o.run?(dense?'m-1 -1h2v2h-2Z':'m-3 -3h6v6h-6Z'):'m0 -5l5 5-5 5-5 -5Z';
+  for(const sample of o.samples){
+   const {value,controlled}=sample,x=xp(sample.x),y=a.yp(value);
+   sample.px=x;sample.py=y;
+   if(!finite(x)||!finite(y))continue;
+   const marker=`<path data-observation="${o.id}" clip-path="url(#clip-${gi})" d="M${x} ${y} ${shape}" stroke="${o.color}" stroke-width="${dense?0.8:1.5}" fill="${controlled?'none':o.color}" fill-opacity=".76"><title>${esc(o.text+' · '+nice(value))}</title></path>`;
+   if(o.run)markers+=marker;else measurements+=marker;
+  }
+ }
  if(missing)messages.push(missing+L(' 组 X/Y 缺失，未绘制',' X/Y pairs missing; omitted'));
  if(nonpositive)messages.push(nonpositive+L(' 个非正值不适用于对数轴',' nonpositive values excluded from log scale'));
  if(duplicates)messages.push(L('横轴值重复，未混接；请改用步骤或记录顺序。','Duplicate X values are not connected. Use steps or record order.'));
  if(!axes.some(a=>a.yd)||duplicates)svg+=`<text class="axis-title" x="${Lft+(W-Lft-R)/2}" y="${H/2}" text-anchor="middle">${esc(!visible.length?L('曲线全部已隐藏','All curves hidden'):duplicates?L('横轴不能唯一标识这些点','Non-unique X coordinates'):L('没有可绘制数值','No plottable values'))}</text>`;
  if(multi)for(const a of axes.filter(a=>!a.yd))messages.push(a.tag+' '+a.title+L('：无可绘制值或已隐藏',' — no plottable values or hidden'));
- svg+=`<g class="focus-overlay" clip-path="url(#clip-${gi})"></g><rect class="hit-area" data-plot="${gi}" x="${Lft}" y="${T}" width="${W-Lft-R}" height="${H-T-B}" fill="transparent"/>`;
- const legend=paths.map(s=>`<button data-legend="${esc(s.curveId)}" data-chart="${c.id}" data-gi="${gi}" class="${c.hidden.includes(s.curveId)?'off':''}" aria-pressed="${!c.hidden.includes(s.curveId)}" title="${L('悬停高亮；单击显示 / 隐藏','Hover to highlight; click to show / hide')}"><svg viewBox="0 0 24 8"><path d="M0 4H24" stroke="${s.color}" stroke-width="2" stroke-dasharray="${s.dash}"/></svg>${multi?'<span class="axis-tag">'+s.axis.tag+'</span>':''}${esc(seriesName(s))}${s.showPathLabel?' · '+esc(s.pathLabel):''}</button>`).join('');
+ svg+=`<g class="focus-overlay" clip-path="url(#clip-${gi})"></g>${curves}${markers}${measurements}<rect class="hit-area" data-plot="${gi}" x="${Lft}" y="${T}" width="${W-Lft-R}" height="${H-T-B}" fill="transparent"/>`;
+ const legend=paths.map(s=>`<button data-legend="${esc(s.curveId)}" data-chart="${c.id}" data-gi="${gi}" class="${c.hidden.includes(s.curveId)?'off':''}" aria-pressed="${!c.hidden.includes(s.curveId)}" title="${L('悬停高亮；单击显示 / 隐藏','Hover to highlight; click to show / hide')}"><svg viewBox="0 0 24 8"><path d="M0 4H24" stroke="${s.color}" stroke-width="2" stroke-dasharray="${s.dash}"/></svg>${multi?'<span class="axis-tag">'+s.axis.tag+'</span>':''}${esc(baselineCaption(s))}${s.showPathLabel?' · '+esc(s.pathLabel):''}</button>`).join('');
+ const notes=[overlayNote(axes)];
+ if(overlays.some(o=>o.chart===c.id&&(o.run?!runCoordinate(o):overlayNeedsX())&&g.series.some(s=>s.id===o.series&&s.key===o.metric)))
+  notes.push(L('部分叠加数据没有独立的横轴值。切回温压或步号可查看，其他模拟可按当前横轴重新添加。','Some overlays have no independent X values. Switch to T, P or step, or add a run again for this axis.'));
+ if(overlays.some(o=>o.chart===c.id&&o.run&&!rounds.has(o.cycle)&&g.series.some(s=>s.id===o.series&&s.key===o.metric)))
+  notes.push(L('其他轮次的比较曲线已隐藏','Comparison curves from other rounds are hidden'));
+ if(horizontal.constant&&xValues.length>1)notes.push(L('横轴值几乎相同，数据点可能重合','X is effectively constant. Points may overlap.'));
+ spec.notes=notes.filter(Boolean).join(' · ');
  const controls=axes.map(a=>`<label class="axis-control"><span title="${esc(a.title)}">${multi?`<b>${a.tag}</b> · `:''}${esc(a.title)}</span><select data-scale="${esc(a.id)}" data-chart="${c.id}" aria-label="${esc(chartName(c)+' · '+a.title+' '+L('纵轴','Y scale'))}">${option('linear',L('线性','Linear'),a.log?'log':'linear')}${option('log',L('对数','Log'),a.log?'log':'linear')}</select></label>`).join('');
  const scaleLabel=c.rangeMode==='detail'?L('局部放大纵轴：视觉起伏不等于变化幅度大','Detail scale: visual steepness does not imply a large change'):L('基准尺度：线性轴包含 0；对数轴至少显示一个数量级','Context scale: linear axes include 0; log axes show at least one decade');
  const scopeLabel=c.scaleScope==='global'?L('跨条件统一范围','same range across conditions'):L('当前视野范围','visible-data range');
  const axisNote=multi?L('原值多轴；Y1、Y2…各自有单位与刻度，曲线高度不能直接互相比数值。','Raw-value overlay: Y1, Y2… have separate units and scales; curve heights are not directly comparable.'):'';
- return `<section class="lane" data-panel="${esc(g.id)}"><div class="axis-controls">${controls}</div><div class="legend">${legend}</div><div class="scale-note ${c.rangeMode==='detail'?'detail-scale':''}">${esc(scaleLabel)} · ${esc(scopeLabel)}</div>${axisNote?`<div class="axis-note">${axisNote}</div>`:''}<div class="plot-viewport" data-viewkey="${c.id}:${esc(g.id)}"><svg xmlns="http://www.w3.org/2000/svg" class="chart" role="img" aria-label="${esc(g.title+' / '+withUnit(state.axis))}" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" data-gi="${gi}">${svg}</svg></div>${messages.length?`<div class="plot-note">${esc(messages.join(' · '))}. ${spec.scatter?L('重复横轴值保留；完全相同的 X/Y 会重叠。','Repeated X values are retained; identical X/Y pairs overlap.'):L('缺失处不连线。','Gaps are not connected.')}</div>`:''}</section>`;
+ return `<section class="lane" data-panel="${esc(g.id)}"><div class="axis-controls">${controls}</div><div class="legend">${legend}${overlayLegend}</div>${spec.notes?`<div class="scale-note">${esc(spec.notes)}</div>`:''}<div class="scale-note ${c.rangeMode==='detail'?'detail-scale':''}" ${c.rangeMode==='detail'||c.scaleScope==='global'?'':'hidden'}>${esc(scaleLabel)} · ${esc(scopeLabel)}</div>${axisNote?`<div class="axis-note">${axisNote}</div>`:''}<div class="plot-viewport" data-viewkey="${c.id}:${esc(g.id)}"><svg xmlns="http://www.w3.org/2000/svg" class="chart" role="img" aria-label="${esc(g.title+' / '+withUnit(state.axis))}" style="min-width:${W}px" viewBox="0 0 ${W} ${H}" data-gi="${gi}">${svg}</svg></div>${messages.length?`<div class="plot-note">${esc(messages.join(' · '))}. ${spec.scatter?L('重复横轴值保留；完全相同的 X/Y 会重叠。','Repeated X values are retained; identical X/Y pairs overlap.'):L('缺失处不连线。','Gaps are not connected.')}</div>`:''}</section>`;
 }
 
 // Cursor updates touch only the lightweight overlays and numeric inspector.
@@ -565,12 +1035,15 @@ function updatePoint(){
  $('coordinates').innerHTML=p?model.dims.filter(k=>k!==state.axis).map(k=>`<span><span class="muted">${esc(label(k))}</span> <span class="number">${esc(nice(num(p[k])))}</span> ${esc(unit(k))}</span>`).join(''):'';
  $('set-reference').disabled=!p;$('bookmark-point').disabled=!p;$('clear-reference').classList.toggle('hide',state.reference===null);
  const bookmarked=state.bookmarks.includes(id);$('bookmark-point').textContent=bookmarked?'★ '+L('已收藏','Saved'):'☆ '+L('收藏','Bookmark');$('bookmark-point').setAttribute('aria-pressed',String(bookmarked));$('bookmark-point').title=bookmarked?L('取消此点收藏','Remove this bookmark'):L('收藏当前点','Bookmark this point');
+ $('reference-label').hidden=state.reference===null&&slice.length<2;
  $('reference-label').textContent=state.reference!==null?L('参考：','Reference: ')+pointName(state.reference):sampleOrder()?L('Δ = 当前点 − 采样顺序中的上一点','Δ = current sample − previous sample in the sequence'):L('Δ = 当前点 − 横轴值相邻较小点','Δ = current sample − adjacent lower-X sample');
  $('inspector-chart').textContent=chartName(chart());
  const series=selectedSeries(),pointPath=allPaths.find(g=>g.indices.includes(id))?.indices||slice,pointIndex=pointPath.indexOf(id),ref=state.reference!==null?state.reference:pointIndex>0?pointPath[pointIndex-1]:null;
- $('values').innerHTML=!p?`<p class="onboard-tip">${L('该条件下没有记录','No records for this condition')}</p>`:series.length?series.map(s=>{const v=s.values[id],base=ref===null?NaN:s.values[ref],delta=finite(v)&&finite(base)?v-base:NaN;return `<div class="value-row"><div class="value-label"><span class="dot" style="--series:${s.color};margin-top:4px"></span><span>${esc(s.name)}${s.kind==='species'?'<span class="choice-sub">'+esc(label(s.key))+'</span>':''}</span></div><div class="value-main number" title="${esc(finite(v)?v:unavailableMeasure(s,s.key)?L('此指标仅用于水相','Aqueous-only quantity'):L('源数据缺失','Missing in source'))}">${esc(nice(v,8))} <span class="unit">${esc(s.unit)}</span></div><div class="value-delta" title="${esc(finite(delta)?delta:L('没有比较值','No comparison value'))}">Δ ${esc(signed(delta))}${finite(v)&&v<=0&&chart().scales[s.kind==='species'?'species':s.id]==='log'?' · '+L('此值不显示在对数轴','not shown on log axis'):''}</div></div>`;}).join(''):`<p class="onboard-tip">${L('从左侧为此图选择数据，这里同步显示原值与差值。','Select data for this figure on the left. Raw values and differences appear here.')}</p>`;
+ $('values').innerHTML=!p?`<p class="onboard-tip">${L('该条件下没有记录','No records for this condition')}</p>`:series.length?series.map(s=>{const v=s.values[id],base=ref===null?NaN:s.values[ref],delta=finite(v)&&finite(base)?v-base:NaN;return `<div class="value-row"><div class="value-label"><span class="dot" style="--series:${s.color};margin-top:4px"></span><span>${esc(seriesName(s))}${s.kind!=='state'?'<span class="choice-sub">'+esc(seriesCaption(s))+'</span>':''}</span></div><div class="value-main number" title="${esc(finite(v)?v:unavailableMeasure(s,s.key)?L('此指标仅用于水相','Aqueous-only quantity'):L('源数据缺失','Missing in source'))}">${esc(nice(v,8))} <span class="unit">${esc(s.unit)}</span></div><div class="value-delta" ${ref===null?'hidden':''} title="${esc(finite(delta)?delta:L('没有比较值','No comparison value'))}">Δ ${esc(signed(delta))}${finite(v)&&v<=0&&chart().scales[scaleKey(s)]==='log'?' · '+L('此值不显示在对数轴','not shown on log axis'):''}</div></div>`;}).join(''):`<p class="onboard-tip">${L('从左侧为此图选择数据，这里同步显示原值与差值。','Select data for this figure on the left. Raw values and differences appear here.')}</p>`;
  if(p&&!drawableX(id))$('values').insertAdjacentHTML('afterbegin',`<p class="warning">${finite(x)?L('当前点的横轴值不大于 0，不能显示在对数轴上。','This sample’s X value is not positive and cannot appear on a log axis.'):L('当前点缺少横轴数值，因此未绘制；仍可沿采样顺序查看其他指标。','This sample has no X value and is not drawn; its other values remain available in sample order.')}</p>`);
  if(p&&!model.valid[id])$('values').insertAdjacentHTML('afterbegin',`<p class="warning">${L('此点带有求解失败标记，不参与绘图或变化筛选。','This sample is marked as a solver failure and is excluded from plots and change scans.')}</p>`);
+ renderDistributions(id);
+ $('export-csv').disabled=!series.length;
  if($('all-values-details').open)renderAllValues();
  for(const spec of plotSpecs){const overlay=document.querySelector(`svg[data-gi="${spec.gi}"] .focus-overlay`);if(!overlay)continue;let content='';
   if(p&&drawableX(id)){const onPath=q=>q&&[...fixedKeys(),...model.facets].every(k=>same(q[k],p[k]));
@@ -580,6 +1053,47 @@ function updatePoint(){
    const c=state.charts.find(c=>c.id===spec.chartId);if(!spec.duplicates)for(const a of spec.axes){if(!a.yd)continue;for(const s of a.series){const v=s.values[id];if(finite(v)&&(!a.log||v>0)&&spec.paths.some(path=>path.id===s.id&&path.indices.includes(id)&&!c.hidden.includes(path.curveId)))content+=`<circle cx="${spec.xp(x)}" cy="${a.yp(v)}" r="4.4" fill="white" stroke="${s.color}" stroke-width="1.7"/>`;}}
   }overlay.innerHTML=content;
  }
+}
+function elementRows(el,id){
+ const total=el.measures.total_mol[id],aqueous=el.measures.dissolved_mol[id];
+ return !finite(total)?[]:el.carriers.map(c=>{
+  const mol=c.amount[id]*c.ratio,inlet=c.inlet?.[id];
+  const start=finite(inlet)&&inlet>=0?inlet*c.ratio:null;
+  return {name:c.name,phase:c.phase,mol,inlet:start,change:start===null?null:mol-start,fraction:total?mol/total:null,aqueous:c.phase==='aqueous'&&aqueous?mol/aqueous:null};
+ }).sort((a,b)=>b.mol-a.mol);
+}
+function inspectedElement(){return model.byElement.get($('inspector-element').value);}
+function renderDistributions(id){
+ const options=unique([...chart().selectedElements,model.byAxis.get(state.axis)?.element?.id].filter(Boolean));
+ const panel=$('element-distribution'),select=$('inspector-element'),detail=$('element-detail');
+ panel.hidden=!options.length;
+ if(panel.hidden)return;
+ if(select.dataset.selection!==JSON.stringify(options)){
+  const selected=select.value;
+  select.innerHTML=options.map(k=>option(k,model.byElement.get(k).name,selected)).join('');
+  select.dataset.selection=JSON.stringify(options);
+ }
+ select.hidden=options.length===1;const el=inspectedElement();if(!el)return;
+ panel.querySelector('h2').textContent=el.name+' · '+L('元素分配','Element distribution');
+ const rows=elementRows(el,id),total=el.measures.total_mol[id],pct=x=>finite(x)?nice(100*x,4)+'%':'—';
+ $('export-element-point').disabled=!rows.length;
+ if(!rows.length){detail.textContent=L('缺少完整的平衡结果','Incomplete equilibrium data');return;}
+ const phases=[['aqueous','dissolved_mol'],['mineral','solid_mol'],['gas','gas_mol']];
+ const heading=`<div class="allocation-head"><span>${L('相或 species','Phase or species')}</span><span>${L('占总量','Of total')}</span><span>${L('占水相','Dissolved')}</span></div>`;
+ const phaseRows=phases.filter(([phase])=>rows.some(r=>r.phase===phase)).map(([phase,k])=>{
+  const mol=el.measures[k][id],share=total?mol/total:null;
+  return `<div class="allocation-phase"><b>${phaseLabel(phase)}</b><span>${nice(mol,6)} mol</span><b>${pct(share)}</b></div>`;
+ }).join('');
+ const species=rows.map(r=>`<div class="allocation-head"><span title="${esc(r.name)} · ${esc(phaseLabel(r.phase))} · ${nice(r.mol,8)} mol">${esc(r.name)}</span><span>${pct(r.fraction)}</span><span>${pct(r.aqueous)}</span></div>`).join('');
+ detail.innerHTML=phaseRows+(total?heading+species:`<p class="note">${L('总量为零，无分配比例。','Fractions are undefined at zero total.')}</p>`);
+}
+async function exportElementPoint(){
+ const el=inspectedElement(),i=activeId(),p=model.points[i];if(!el||!p)return;
+ const rows=elementRows(el,i);if(!rows.length)return;
+ const header=['element','run_index','round_or_row','step_or_column','temperature_C','pressure_bar','species','phase','element_mol','fraction_total','fraction_aqueous','element_inlet_mol','element_delta_mol'];
+ const contents=rows.map(r=>[el.name,p.run_index,p.pass??p.cycle,p.step??p.step_index,p.temperature_c,p.pressure_bar,r.name,r.phase,r.mol,r.fraction,r.aqueous,r.inlet,r.change]);
+ const csv=[header,...contents].map(r=>r.map(csvCell).join(',')).join('\r\n');
+ await download(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}),safeName(el.name+'-point-'+(p.run_index??i),'csv'));
 }
 function renderAllValues(){$('all-state-values').innerHTML=Object.entries(model.points[activeId()]||{}).map(([k,v])=>`<div class="value-row"><div class="note">${esc(k)}</div><div class="mono" style="overflow-wrap:anywhere" title="${esc(v)}">${esc(finite(num(v))?nice(num(v),9):v??'—')}</div></div>`).join('');}
 function findChanges(series,paths,method,threshold){
@@ -595,7 +1109,7 @@ function findChanges(series,paths,method,threshold){
 }
 function renderLocator(){
  const ss=selectedSeries();if(!ss.some(s=>s.id===state.changeSeries))state.changeSeries=ss[0]?.id||'';
- $('change-series').innerHTML=ss.length?ss.map(s=>option(s.id,s.name+(s.kind==='species'?' · '+label(s.key):''),state.changeSeries)).join(''):option('',L('先为此图加入曲线','Add a series to this figure'));
+ $('change-series').innerHTML=ss.length?ss.map(s=>option(s.id,seriesName(s)+(s.kind!=='state'?' · '+seriesCaption(s):''),state.changeSeries)).join(''):option('',L('先为此图加入曲线','Add a series to this figure'));
  $('change-method').value=state.changeMethod;$('change-scope').value=state.changeScope;$('threshold').value=state.threshold;$('threshold-wrap').classList.toggle('hide',state.changeMethod!=='threshold');
  const focus=ss.find(s=>s.id===state.changeSeries);$('change-series').disabled=!focus;
  if(!focus){changeMatches=[];$('change-results').innerHTML=`<p class="onboard-tip">${L('点击变化区间，所有图会一起跳到该条件与采样点。','Click a change interval to move all figures to its condition and sample.')}</p>`;return;}
@@ -606,7 +1120,123 @@ function renderLocator(){
 }
 function renderBookmarks(){$('bookmark-count').textContent=state.bookmarks.length;$('bookmarks').innerHTML=state.bookmarks.map((id,j)=>`<div class="bookmark"><button class="jump" data-bookmark="${id}">${esc(pointName(id))}</button><button class="quiet small" data-remove-bookmark="${j}" aria-label="${L('删除书签','Delete bookmark')}">×</button></div>`).join('')||`<p class="note">${L('在感兴趣的点点击 ☆。','Click ☆ at a point of interest.')}</p>`;}
 function jumpTo(id){const p=model.points[id];if(!p)return;stop();cancelPointer();state.zoom=null;state.interval=null;model.facets.forEach(k=>state.facets[k]=p[k]);configurePaths();state.fixed=Object.fromEntries(fixedKeys().map(k=>[k,p[k]]));configurePaths();state.index=Math.max(0,slice.indexOf(id));state.changePage=0;render(false);}
-function render(reconfigure=true){const viewport=captureViewport();if(reconfigure)configurePaths();cancelPointer();renderNavigation();renderLibrary();renderPlots();renderLocator();renderBookmarks();updatePoint();restoreViewport(viewport);viewSequence++;}
+// Independent 2D equilibrium maps. Never interpolate through failed nodes.
+function diagramDefinition(){return rawPayload?.metadata?.diagram||null;}
+function diagramAxisInfo(a,d){
+ const names={temperature:['温度','Temperature','°C'],pressure:['压力','Pressure','bar'],ph:['pH','pH',''],eh:['Eh','Eh','V'],pe:['pe','pe',''],activity:['Activity','Activity',''],fugacity:['Fugacity','Fugacity','bar'],composition:['Composition 份数','Composition portions','']};
+ const fields=[...(names[a.variable]||[a.variable,a.variable,''])],target=a.species||(a.variable==='composition'?(d?.material_names?.[a.material_id]||a.material_id):'');
+ if(target){fields[0]+=' · '+target;fields[1]+=' · '+target;}return fields;
+}
+function diagramAxisLabel(a){const names=diagramAxisInfo(a,diagramDefinition());return names[language==='en'?1:0]+(names[2]?' / '+names[2]:'');}
+function diagramFixedSummary(){
+ const d=diagramDefinition(),identity=a=>a.variable+':'+(a.species||a.material_id||''),axisIds=[identity(d.x),identity(d.y)];
+ const fixed=(d.fixed||[]).filter(c=>!axisIds.includes(identity(c))),controlled=[d.x,d.y,...fixed].filter(c=>c.variable==='composition').map(c=>c.material_id);
+ return [...fixed.filter(c=>finite(c.value)).map(c=>diagramAxisLabel(c)+' = '+nice(c.value,6)),...Object.entries(d.compositions||{}).filter(([id,n])=>!controlled.includes(id)&&finite(n)&&n>0).map(([id,n])=>(d.material_names?.[id]||id)+' × '+nice(n,6))];
+}
+function openDiagramProfiles(){
+ stop();cancelPointer();const id=state.diagramIndex||0,p=model.points[id];state.diagramProfiles=true;
+ if(!state.diagramProfilesInitialized){
+  const c=chart();if(!c.selectedSpecies.length&&!c.selectedStates.length&&!c.selectedElements.length){const names=new Set(diagramCategories(state.diagramView||model.diagram.view,state.diagramElement||model.diagram.element).flatMap(c=>c.names));c.selectedSpecies=model.species.filter(s=>names.has(s.name)).map(s=>s.id);if(model.measures.includes('amount_mol'))c.measure='amount_mol';}
+  state.diagramProfilesInitialized=true;
+ }
+ configurePaths();state.fixed=Object.fromEntries(fixedKeys().map(k=>[k,p[k]]));configurePaths();state.index=Math.max(0,slice.indexOf(id));render(false);
+}
+function openDiagramMap(){stop();cancelPointer();if(slice[state.index]!==undefined)state.diagramIndex=slice[state.index];state.diagramProfiles=false;render();}
+function validDiagramDefinition(d){
+ const target=c=>object(c)&&['temperature','pressure','ph','eh','pe','activity','fugacity','composition'].includes(c.variable)&&(!['activity','fugacity'].includes(c.variable)||typeof c.species==='string')&&(c.variable!=='composition'||typeof c.material_id==='string');
+ return object(d)&&d.version===1&&['aqueous','assemblage'].includes(d.view)&&['x','y'].every(k=>target(d[k])&&Number.isInteger(d[k].count)&&d[k].count>=2&&d[k].count<=201&&finite(d[k].min)&&finite(d[k].max)&&d[k].min<d[k].max&&['linear','log'].includes(d[k].scale)&&(d[k].scale!=='log'||d[k].min>0))&&d.x.count*d.y.count<=20000&&typeof d.element==='string'&&finite(d.mineral_threshold_mol)&&d.mineral_threshold_mol>=1e-20&&d.mineral_threshold_mol<=1&&object(d.species_composition)&&Object.values(d.species_composition).every(c=>object(c)&&Object.values(c).every(v=>finite(v)&&v>=0))
+  &&(d.fixed===undefined||Array.isArray(d.fixed)&&d.fixed.length<=20&&d.fixed.every(c=>target(c)&&finite(c.value)))
+  &&(d.compositions===undefined||object(d.compositions)&&Object.values(d.compositions).every(n=>finite(n)&&n>=0))
+  &&(d.material_names===undefined||object(d.material_names)&&Object.values(d.material_names).every(n=>typeof n==='string'&&n.length<=500));
+}
+function diagramCategories(view,element){
+ const d=diagramDefinition();return model.points.map((p,i)=>{
+  if(p.diagram_status!=='ok')return {key:'failed',names:[],share:null};
+  if(view==='assemblage'){const names=model.species.filter(s=>s.phase==='mineral'&&s.measures.amount_mol?.[i]>d.mineral_threshold_mol).map(s=>s.name).sort();return {key:JSON.stringify(names),names,share:null};}
+  const weights=model.species.filter(s=>s.phase==='aqueous').map(s=>[s.name,(s.measures.amount_mol?.[i]||0)*(d.species_composition[s.name]?.[element]||0)]),total=weights.reduce((n,w)=>n+w[1],0),max=Math.max(0,...weights.map(w=>w[1]));
+  if(!finite(total)||total<=1e-20)return {key:'empty',names:[],share:null};
+  const names=weights.filter(w=>w[1]>0&&Math.abs(w[1]-max)<=max*1e-6).map(w=>w[0]).sort();return {key:JSON.stringify(names),names,share:max/total};
+ });
+}
+function renderDiagram(){
+ const d=diagramDefinition();let host=$('diagram-view'),toggle=$('diagram-toggle');
+ if(!d){delete document.body.dataset.diagramMap;host?.remove();toggle?.remove();document.querySelector('.workspace').style.display='';return false;}
+ if(!validDiagramDefinition(d))throw new Error(L('优势图的坐标或组成信息无效。','The diagram axes or composition metadata are invalid.'));
+ if(!toggle){toggle=document.createElement('div');toggle.id='diagram-toggle';toggle.className='diagram-switch';document.querySelector('.workspace').before(toggle);}
+ toggle.hidden=document.body.dataset.resultsHome==='true';toggle.style.display=toggle.hidden?'none':'';
+ toggle.innerHTML=`<button id="show-grid" aria-pressed="${!state.diagramProfiles}">${L('优势图','Predominance map')}</button><button id="show-profiles" aria-pressed="${!!state.diagramProfiles}">${L('曲线与表格','Curves & values')}</button>`;
+ $('show-grid').onclick=openDiagramMap;$('show-profiles').onclick=openDiagramProfiles;
+ document.body.dataset.diagramMap=state.diagramProfiles?'false':'true';
+ document.querySelector('.workspace').style.display=state.diagramProfiles?'':'none';
+ if(state.diagramProfiles){host?.remove();return false;}
+ if(!host){host=document.createElement('section');host.id='diagram-view';host.className='diagram-result';toggle.after(host);}
+ host.hidden=document.body.dataset.resultsHome==='true';host.style.display=host.hidden?'none':'';
+ const view=state.diagramView||d.view,els=unique(model.species.filter(s=>s.phase==='aqueous').flatMap(s=>Object.keys(d.species_composition[s.name]||{}))).sort(),element=els.includes(state.diagramElement)?state.diagramElement:d.element;
+ const cats=diagramCategories(view,element),keys=unique(cats.filter(c=>!['failed','empty'].includes(c.key)).map(c=>c.key)).sort(),palette=['#80b1d3','#fdb462','#b3de69','#bc80bd','#8dd3c7','#fb8072','#b3cde3','#ccebc5','#ffed6f','#d9b38c','#c7b9db','#bdbdbd'];
+ const color=k=>k==='failed'?'url(#diagram-failed)':k==='empty'?'#f2f3f5':palette[keys.indexOf(k)]||`hsl(${Math.round(keys.indexOf(k)*137.508)%360} 48% 75%)`;
+ const display=c=>c.key==='failed'?L('求解失败','Failed'):c.key==='empty'?L('无可报告的溶解元素','No reportable dissolved element'):c.names.length?c.names.join(' + '):L('无矿物','No minerals');
+ const nx=d.x.count,ny=d.y.count,W=800,H=590,left=90,top=35,pw=680,ph=470,cw=pw/(nx-1),ch=ph/(ny-1),grid=new Map();
+ model.points.forEach((p,i)=>{if(!Number.isInteger(p.diagram_ix)||!Number.isInteger(p.diagram_iy)||p.diagram_ix<0||p.diagram_ix>=nx||p.diagram_iy<0||p.diagram_iy>=ny||grid.has(p.diagram_ix+','+p.diagram_iy))throw new Error(L('优势图网格坐标重复或越界。','Duplicate or out-of-range diagram coordinates.'));grid.set(p.diagram_ix+','+p.diagram_iy,i);});
+ let index=Number.isInteger(state.diagramIndex)?clamp(state.diagramIndex,0,model.points.length-1):0;state.diagramIndex=index;
+ const selected=model.points[index],failed=cats.filter(c=>c.key==='failed').length,pending=nx*ny-model.points.length;
+ const cell=(ix,iy)=>({x:left+Math.max(0,ix-.5)*cw,y:top+Math.max(0,ny-1-iy-.5)*ch,w:(ix===0||ix===nx-1?.5:1)*cw,h:(iy===0||iy===ny-1?.5:1)*ch});
+ const rects=model.points.map((p,i)=>{const b=cell(p.diagram_ix,p.diagram_iy);return `<rect data-diagram-node="${i}" x="${b.x}" y="${b.y}" width="${b.w+.1}" height="${b.h+.1}" fill="${color(cats[i].key)}"><title>${esc(diagramAxisLabel(d.x))}: ${nice(p.diagram_x,6)}; ${esc(diagramAxisLabel(d.y))}: ${nice(p.diagram_y,6)}; ${esc(display(cats[i]))}</title></rect>`;}).join('');
+ let boundaries='';for(const [key,i] of grid){if(['failed','empty'].includes(cats[i].key))continue;const p=model.points[i];for(const [dx,dy] of [[1,0],[0,1]]){const j=grid.get((p.diagram_ix+dx)+','+(p.diagram_iy+dy));if(j===undefined||cats[j].key===cats[i].key||['failed','empty'].includes(cats[j].key))continue;const b=cell(p.diagram_ix,p.diagram_iy);boundaries+=dx?`M${b.x+b.w},${b.y}v${b.h}`:`M${b.x},${b.y}h${b.w}`;}}
+ const ticks=(a,horizontal)=>Array.from({length:6},(_,i)=>{const f=i/5,v=a.scale==='log'?10**(Math.log10(a.min)+f*(Math.log10(a.max)-Math.log10(a.min))):a.min+f*(a.max-a.min);return horizontal?`<text x="${left+f*pw}" y="${top+ph+25}" text-anchor="middle">${esc(nice(v,4))}</text>`:`<text x="${left-12}" y="${top+(1-f)*ph+4}" text-anchor="end">${esc(nice(v,4))}</text>`;}).join('');
+ // Fit labels inside the actual painted rectangles, including the half-cells
+ // at the grid edges. Keep the whole label inside its connected region.
+ const visited=new Set(),labels=[];for(let seed=0;seed<model.points.length;seed++){if(visited.has(seed)||['failed','empty'].includes(cats[seed].key))continue;const region=[],queue=[seed];visited.add(seed);for(let at=0;at<queue.length;at++){const i=queue[at],p=model.points[i];region.push(i);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const j=grid.get((p.diagram_ix+dx)+','+(p.diagram_iy+dy));if(j!==undefined&&!visited.has(j)&&cats[j].key===cats[seed].key){visited.add(j);queue.push(j);}}}if(region.length<Math.max(2,nx*ny*.025))continue;
+  const name=display(cats[seed]);
+  if(name.length>30)continue;
+  let best,score=-1;
+  const halfWidth=8+Array.from(name).reduce((sum,c)=>sum+(/[^ -~]/.test(c)?11:/[A-ZMW]/.test(c)?8:6.5),0);
+  const halfHeight=15;
+  const sameCell=(x,y)=>cats[grid.get(x+','+y)]?.key===cats[seed].key;
+  for(const i of region){
+   const {diagram_ix:ix,diagram_iy:iy}=model.points[i];
+   const box=cell(ix,iy),x=box.x+box.w/2,y=box.y+box.h/2;
+   let b=iy,t=iy;
+   while(b>0&&sameCell(ix,b-1))b--;
+   while(t<ny-1&&sameCell(ix,t+1))t++;
+   const low=cell(ix,b),high=cell(ix,t);
+   let margin=Math.min(y-high.y,low.y+low.h-y)-halfHeight;
+   if(margin<=score)continue;
+   for(let j=iy;j>=b&&cell(ix,j).y<y+halfHeight;j--)margin=Math.min(margin,horizontalRoom(j));
+   for(let j=iy+1;j<=t&&cell(ix,j).y+cell(ix,j).h>y-halfHeight;j++)margin=Math.min(margin,horizontalRoom(j));
+   function horizontalRoom(j){
+    let l=ix,r=ix;
+    while(l>0&&sameCell(l-1,j))l--;
+    while(r<nx-1&&sameCell(r+1,j))r++;
+    const start=cell(l,j),end=cell(r,j);
+    return Math.min(x-start.x,end.x+end.w-x)-halfWidth;
+   }
+   if(margin>score){score=margin;best={x,y};}
+  }
+  if(best&&score>=0)labels.push(`<text class="diagram-region-label" x="${best.x}" y="${best.y}" dominant-baseline="middle" text-anchor="middle">${esc(name)}</text>`);
+ }
+ const title=view==='aqueous'?`${element} · ${L('水相 species 优势区','Aqueous species predominance')}`:L('矿物组合','Mineral assemblages');
+ const svg=`<svg id="diagram-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" tabindex="0" style="font:13px -apple-system,BlinkMacSystemFont,sans-serif;background:white;color:#172033"><title>${esc(title)}</title><style>text{fill:#172033}.diagram-region-label{font-weight:600;paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round}</style><defs><pattern id="diagram-failed" patternUnits="userSpaceOnUse" width="7" height="7"><rect width="7" height="7" fill="#f8e9e8"/><path d="M0,7L7,0" stroke="#cb8d89" stroke-width="1"/></pattern></defs><rect x="${left}" y="${top}" width="${pw}" height="${ph}" fill="#e8ebef"/>${rects}<path d="${boundaries}" fill="none" stroke="#31434f" stroke-width="1.1" pointer-events="none"/>${labels.join('')}<rect x="${left}" y="${top}" width="${pw}" height="${ph}" fill="none" stroke="#536070"/>${ticks(d.x,true)}${ticks(d.y,false)}<text x="${left+pw/2}" y="${H-36}" text-anchor="middle">${esc(diagramAxisLabel(d.x))}${d.x.scale==='log'?' (log)':''}</text><text transform="translate(22,${top+ph/2}) rotate(-90)" text-anchor="middle">${esc(diagramAxisLabel(d.y))}${d.y.scale==='log'?' (log)':''}</text><circle cx="${left+selected.diagram_ix*cw}" cy="${top+(ny-1-selected.diagram_iy)*ch}" r="5" fill="white" stroke="#142a41" stroke-width="2" pointer-events="none"/></svg>`;
+ const readoutOptions=model.statuses.filter(s=>!['diagram_x','diagram_y','max_component_balance_error_mol','max_element_balance_error_mol'].includes(s.key)&&!['diagram_'].some(prefix=>s.key.startsWith(prefix)));
+ const readouts=state.diagramReadouts||[],conditions=diagramFixedSummary();
+ const amounts=model.species.map(s=>({s,n:s.measures.amount_mol?.[index]})).filter(v=>finite(v.n)).sort((a,b)=>b.n-a.n);
+ host.innerHTML=`<header class="diagram-result-head"><div><h2>${esc(title)}</h2><p>${model.points.length-failed} ${L('成功','successful')} · ${failed} ${L('失败','failed')} · ${pending} ${L('未计算','not calculated')}</p></div><div class="row wrap"><select id="diagram-map-type" aria-label="${L('优势图类型','Map type')}">${option('aqueous',L('水相优势区','Aqueous predominance'),view)}${option('assemblage',L('矿物组合','Mineral assemblages'),view)}</select>${view==='aqueous'?`<select id="diagram-element" aria-label="${L('研究元素','Element')}">${els.map(e=>option(e,e,element)).join('')}</select>`:''}<button id="diagram-export-svg">${L('导出 SVG','Export SVG')}</button><button id="diagram-export-csv">${L('导出网格 CSV','Export grid CSV')}</button></div></header>${conditions.length?`<div class="diagram-conditions"><strong>${L('固定条件与投料','Fixed conditions & inputs')}</strong>${conditions.map(text=>`<span>${esc(text)}</span>`).join('')}</div>`:''}<div class="diagram-result-body"><div class="diagram-map">${svg}<div class="diagram-legend">${keys.map(k=>{const c=cats.find(c=>c.key===k);return `<span><i style="background:${color(k)}"></i>${esc(display(c))}</span>`;}).join('')}${failed?`<span><i style="background:#f8e9e8"></i>${L('斜线：求解失败','Hatching: failed')}</span>`:''}${pending?`<span><i style="background:#e8ebef"></i>${L('灰色：未计算','Grey: not calculated')}</span>`:''}</div><p class="note">${L('每个色块代表最近的已算网格点；边界是网格近似，不作平滑或跨失败点插值。点击选点；← → 沿横轴、↑ ↓ 沿纵轴移动。','Cells represent the nearest sampled grid nodes. Boundaries are grid approximations; no smoothing or interpolation across failures. Click a node; ← → move along X and ↑ ↓ along Y.')}</p>${view==='aqueous'?`<p class="note">${L('颜色表示该元素在水相中占比最高的 species，不代表它含有体系中超过一半的元素；所选矿物仍参与平衡。','Color identifies the largest share of this element within the aqueous phase, not necessarily a majority of the total system inventory. Selected minerals still equilibrate.')}</p>`:`<p class="note">${L('报告共存矿物的阈值','Coexisting-mineral reporting threshold')}: ${nice(d.mineral_threshold_mol,5)} mol</p>`}</div><aside class="diagram-point"><h3>${L('所选点','Selected node')} · ${selected.diagram_ix+1}, ${selected.diagram_iy+1}</h3><dl><dt>${esc(diagramAxisLabel(d.x))}</dt><dd>${nice(selected.diagram_x,8)}</dd><dt>${esc(diagramAxisLabel(d.y))}</dt><dd>${nice(selected.diagram_y,8)}</dd></dl><strong>${esc(display(cats[index]))}</strong>${cats[index].share!==null?`<p>${L('占溶解元素','Share of dissolved element')}: ${(100*cats[index].share).toFixed(2)}%</p>`:''}${selected.diagram_status==='failed'?`<p role="alert">${esc(selected.diagram_error)}</p>`:`<details id="diagram-readouts"${state.diagramReadoutsOpen?' open':''}><summary>${L('选择显示读数','Choose readouts')}</summary><div class="diagram-readout-options">${readoutOptions.map(r=>`<label><input type="checkbox" data-diagram-readout="${esc(r.key)}"${readouts.includes(r.key)?' checked':''}/> ${esc(withUnit(r.id))}</label>`).join('')}</div></details>${readouts.length?`<dl class="diagram-readout-values">${readoutOptions.filter(r=>readouts.includes(r.key)).map(r=>`<dt>${esc(withUnit(r.id))}</dt><dd>${nice(num(selected[r.key]),7)}</dd>`).join('')}</dl>`:''}<dl><dt>${L('最大守恒误差 / mol','Maximum balance error / mol')}</dt><dd>${nice(num(selected.max_component_balance_error_mol),4)}</dd></dl><details><summary>${L('平衡 composition','Equilibrium composition')} (${amounts.length})</summary><table><thead><tr><th>Species</th><th>mol</th></tr></thead><tbody>${amounts.map(v=>`<tr><td>${esc(v.s.name)}</td><td>${nice(v.n,7)}</td></tr>`).join('')}</tbody></table></details>`}</aside></div>`;
+ if($('diagram-readouts')){$('diagram-readouts').ontoggle=e=>{if(e.target.isConnected)state.diagramReadoutsOpen=e.target.open;};host.querySelectorAll('[data-diagram-readout]').forEach(input=>input.onchange=()=>{state.diagramReadouts=[...host.querySelectorAll('[data-diagram-readout]:checked')].map(n=>n.dataset.diagramReadout);state.diagramReadoutsOpen=true;renderDiagram();host.querySelectorAll('[data-diagram-readout]').forEach(n=>{if(n.dataset.diagramReadout===input.dataset.diagramReadout)n.focus({preventScroll:true});});});}
+ $('diagram-map-type').onchange=e=>{state.diagramView=e.target.value;renderDiagram();};if($('diagram-element'))$('diagram-element').onchange=e=>{state.diagramElement=e.target.value;renderDiagram();};
+ $('diagram-svg').onclick=e=>{const rect=e.target.closest('[data-diagram-node]');if(rect){state.diagramIndex=Number(rect.dataset.diagramNode);renderDiagram();$('diagram-svg').focus?.({preventScroll:true});}};
+ $('diagram-export-svg').onclick=async()=>{
+  let y=H+12,body='';const add=(text,size=12,x=left)=>{const block=svgText(text,x,y,W-x-30,size);body+=block.svg;y+=block.height+6;};
+  add(title,15);for(const condition of conditions)add(condition,11);
+  for(const k of keys){body+=`<rect x="${left}" y="${y-10}" width="12" height="12" fill="${color(k)}"/>`;add(display(cats.find(c=>c.key===k)),12,left+22);}
+  add(L('网格近似边界；斜线为失败点。','Grid-approximated boundaries; hatching marks failures.'),11);
+  const output=svg.replace(`viewBox="0 0 ${W} ${H}"`,`width="${W}" height="${y+12}" viewBox="0 0 ${W} ${y+12}"`).replace('</svg>',body+'</svg>');
+  try{await download(new Blob([output],{type:'image/svg+xml'}),safeName(title,'svg'));}catch(e){toast(e.message);}
+ };
+ $('diagram-export-csv').onclick=async()=>{const rows=[[diagramAxisLabel(d.x)+' [x]',diagramAxisLabel(d.y)+' [y]','status','category','aqueous_element_share','diagnostic'],...model.points.map((p,i)=>[p.diagram_x,p.diagram_y,p.diagram_status,display(cats[i]),cats[i].share??'',p.diagram_error])],csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');try{await download(new Blob([csv],{type:'text/csv;charset=utf-8'}),safeName(title+' grid','csv'));}catch(e){toast(e.message);}};
+ return true;
+}
+document.addEventListener('keydown',e=>{if(!model||!diagramDefinition()||document.body.dataset.resultsHome==='true'||state.diagramProfiles||e.target.matches?.('input,select,textarea')||e.target.isContentEditable||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return;const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!delta)return;e.preventDefault();e.stopImmediatePropagation();const p=model.points[state.diagramIndex||0],i=model.points.findIndex(q=>q.diagram_ix===p.diagram_ix+delta[0]&&q.diagram_iy===p.diagram_iy+delta[1]);if(i>=0){state.diagramIndex=i;renderDiagram();$('diagram-svg').focus?.({preventScroll:true});}},true);
+
+function render(reconfigure=true){if(model&&renderDiagram())return;const viewport=captureViewport();if(reconfigure)configurePaths();cancelPointer();renderNavigation();renderLibrary();renderPlots();renderLocator();renderBookmarks();updatePoint();restoreViewport(viewport);viewSequence++;}
 
 // File import is transactional: an invalid import never replaces the working data.
 function toast(message,undo=null){clearTimeout(toastTimer);undoAction=undo;$('toast').innerHTML=`<span>${esc(message)}</span>${undo?`<button id="undo">${L('撤销','Undo')}</button>`:''}`;$('toast').classList.remove('hide');toastTimer=setTimeout(()=>{$('toast').classList.add('hide');undoAction=null;},undo?15000:5500);}
@@ -615,12 +1245,39 @@ function safeName(name,ext){name=String(name).trim().replace(/[\\/:*?"<>|\u0000-
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function csvCell(v){let s=String(v??'');if(typeof v==='string'&&/^[=+@\-\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;}
 async function exportCSV(){
- const c=chart(),ss=selectedSeries(),keys=unique([...model.facets,...model.dims,model.rowAxis]),axis=model.byAxis.get(state.axis);
- const xExtra=axis&&!ss.some(s=>axis.species?s.id===axis.species.id&&s.key===axis.key:s.id===axis.id);
- const header=[...keys,...(xExtra?[axis.species?`${axis.species.name} [${axis.species.phase}] / ${axis.key}`:axis.key]:[]),...ss.map(s=>s.kind==='species'?`${s.name} [${s.phase}] / ${s.key}`:s.key)];
+ const c=chart(),ss=selectedSeries(),axis=model.byAxis.get(state.axis);
+ const savedCoordinates=new Set([...ss.filter(s=>s.kind==='state').map(s=>s.key),...(!axis?.species&&!axis?.element?[axis?.key]:[])]);
+ const keys=unique([...model.facets,...model.dims,model.rowAxis]).filter(k=>!savedCoordinates.has(k));
+ const item=axis?.species||axis?.element,xExtra=axis&&!ss.some(s=>item?s.id===item.id&&s.key===axis.key:s.id===axis.id);
+ const elementHeader=(name,key)=>`${name} [element] / ${key} (${elementUnit(key)})`;
+ const header=[...keys,...(xExtra?[axis.element?elementHeader(axis.element.name,axis.key):axis.species?`${axis.species.name} [${axis.species.phase}] / ${axis.key}`:axis.key]:[]),...ss.map(s=>s.kind==='element'?elementHeader(s.name,s.key):s.kind==='species'?`${s.name} [${s.phase}] / ${s.key}`:s.key)];
  const rows=shownPointIds().map(id=>[...keys.map(k=>model.points[id][k]),...(xExtra?[finite(xValue(id))?xValue(id):'']:[]),...ss.map(s=>finite(s.values[id])?s.values[id]:'')]);
+ // Preserve the ordinary wide CSV, adding separate source rows for independent samples.
+ const ids=shownPointIds(),rounds=new Set(ids.map(roundOf));
+ const extra=overlays.filter(o=>o.chart===c.id&&ss.some(s=>s.id===o.series&&s.key===o.metric)
+   &&(o.run?runCoordinate(o)&&rounds.has(o.cycle):!overlayNeedsX()));
+ if(extra.length){
+  header.push('source_type','source_name','comparison_id','source_round','source_step','source_temperature_c','source_pressure_bar','x_quantity','x_value','x_unit','controlled');
+  const context=(kind,name,runId,round,p,x,controlled)=>[kind,name,runId,round,p.step??p.step_index,p.temperature_c,p.pressure_bar,state.axis,finite(x)?x:'',unit(state.axis),controlled];
+  ids.forEach((id,j)=>rows[j].push(...context('baseline',rawPayload.name,'',roundOf(id),model.points[id],xValue(id),'')));
+  for(const o of extra){
+   const target=ss.findIndex(s=>s.id===o.series&&s.key===o.metric);
+   function append(round,p,x,sample){
+    const coordinate=k=>k==='pass'||k==='cycle'?round:k==='step'||k==='step_index'?p.step??p.step_index:k==='temperature_c'||k==='pressure_bar'?p[k]:'';
+    rows.push([...keys.map(coordinate),...(xExtra?[finite(x)?x:'']:[]),...ss.map((s,j)=>j===target?sample.value:''),
+     ...context(o.run?'comparison':'measurement',o.title,o.run?.id,round,p,x,sample.controlled)]);
+   }
+   if(o.run){
+    const coordinate=runCoordinate(o);
+    for(const [i,p] of o.run.points.entries())if(p)append(o.cycle,p,coordinate(p,i),p);
+   }else for(const i of ids){
+    const p=model.points[i],round=roundOf(i);
+    for(const sample of o.coords.get(round+':'+(p.step??p.step_index))||[])append(round,p,xValue(i),sample);
+   }
+  }
+ }
  const saved=await download(new Blob(['\uFEFF'+[header,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),safeName(chartName(c),'csv'));if(saved===false)return;
- toast(L('已导出当前展示范围的全部采样点，包含横轴及图例隐藏的已选量。','Exported all samples in the shown conditions, including X values and selected quantities hidden in the legend.'));
+ toast(extra.length?L('已按来源分别导出当前范围的采样点和叠加数据。','Samples and overlays exported as separate rows by source.'):L('已导出当前展示范围的全部采样点，包含横轴及图例隐藏的已选量。','Exported all samples in the shown conditions, including X values and selected quantities hidden in the legend.'));
 }
 function svgText(text,x,y,width,font=12,color='#233340'){
  const max=Math.max(8,Math.floor(width/(font*.62))),lines=[];let current='',size=0;for(const ch of String(text)){const w=ch.charCodeAt(0)>255?1.7:1;if(size+w>max&&current){lines.push(current);current='';size=0;}current+=ch;size+=w;}if(current)lines.push(current);
@@ -631,7 +1288,7 @@ async function exportFigure(id){
  const specs=plotSpecs.filter(s=>s.chartId===id);if(!specs.length){document.documentElement.dataset.theme=priorTheme || 'system';c.collapsed=wasCollapsed;renderPlots();updatePoint();toast(L('先为此图选择数据。','Select data for this figure first.'));return;}
  const W=specs[0].W;let y=24,body='';const add=(text,size=12,color='#233340',x=16)=>{const t=svgText(text,x,y,W-x-16,size,color);body+=t.svg;y+=t.height;};
  add(chartName(c),16);add(contextName(),10,'#687b87');if(metricAxis())add(L('采样顺序：','Sample order: ')+withUnit(pathAxis()),10,'#687b87');y+=8;
- for(const spec of specs){add(spec.title,12);for(const a of spec.axes)add((a.tag?a.tag+' · ':'')+a.title+' · '+(a.log?L('对数','Log'):L('线性','Linear')),10);add(c.rangeMode==='detail'?L('局部放大纵轴','Detail Y scale'):L('基准尺度','Context Y scale'),10,'#687b87');if(spec.axes.length>1)add(L('原值多轴；曲线高度不能直接互相比数值。','Raw values on separate axes; curve heights are not directly comparable.'),10,'#687b87');for(const s of spec.paths.filter(s=>!c.hidden.includes(s.curveId))){body+=`<path d="M16 ${y-4}H36" stroke="${s.color}" stroke-width="2" stroke-dasharray="${s.dash}"/>`;add((s.axis.tag?s.axis.tag+' · ':'')+seriesName(s)+(s.showPathLabel?' · '+s.pathLabel:''),10,'#233340',43);}const svg=document.querySelector(`svg[data-gi="${spec.gi}"]`).cloneNode(true);svg.querySelectorAll('.hit-area').forEach(n=>n.remove());svg.setAttribute('x','0');svg.setAttribute('y',String(y));svg.setAttribute('width',W);svg.setAttribute('height',spec.H);body+=new XMLSerializer().serializeToString(svg);y+=spec.H+4;const note=document.querySelector(`svg[data-gi="${spec.gi}"]`).closest('.lane').querySelector('.plot-note');if(note)add(note.textContent,10,'#886127');y+=12;}
+ for(const spec of specs){add(spec.title,12);for(const a of spec.axes)add((a.tag?a.tag+' · ':'')+a.title+' · '+(a.log?L('对数','Log'):L('线性','Linear')),10);add(c.rangeMode==='detail'?L('局部放大纵轴','Detail Y scale'):L('基准尺度','Context Y scale'),10,'#687b87');if(spec.axes.length>1)add(L('原值多轴；曲线高度不能直接互相比数值。','Raw values on separate axes; curve heights are not directly comparable.'),10,'#687b87');for(const s of spec.paths.filter(s=>!c.hidden.includes(s.curveId))){body+=`<path d="M16 ${y-4}H36" stroke="${s.color}" stroke-width="2" stroke-dasharray="${s.dash}"/>`;add((s.axis.tag?s.axis.tag+' · ':'')+baselineCaption(s)+(s.showPathLabel?' · '+s.pathLabel:''),10,'#233340',43);}for(const a of spec.axes)for(const o of a.observations)add((o.run?'■ ':'◆ ')+overlayCaption(a,o),10,o.color);if(spec.notes)add(spec.notes,10,'#687b87');const svg=document.querySelector(`svg[data-gi="${spec.gi}"]`).cloneNode(true);svg.querySelectorAll('.hit-area').forEach(n=>n.remove());svg.setAttribute('x','0');svg.setAttribute('y',String(y));svg.setAttribute('width',W);svg.setAttribute('height',spec.H);body+=new XMLSerializer().serializeToString(svg);y+=spec.H+4;const note=document.querySelector(`svg[data-gi="${spec.gi}"]`).closest('.lane').querySelector('.plot-note');if(note)add(note.textContent,10,'#886127');y+=12;}
  const styles='<style>.chart text{fill:#687b87;font-family:monospace;font-size:10.5px}.chart .axis-title{font-family:Arial,sans-serif;font-size:11px}.cursor-line{stroke:#486a80;stroke-width:1;stroke-dasharray:3 3}</style>';
  const output=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${y+8}" viewBox="0 0 ${W} ${y+8}"><title>${esc(chartName(c))}</title><desc>${esc(contextName())}</desc>${styles}<rect width="100%" height="100%" fill="white"/>${body}</svg>`;
  document.documentElement.dataset.theme=priorTheme || 'system';c.collapsed=wasCollapsed;renderPlots();updatePoint();await download(new Blob([output],{type:'image/svg+xml;charset=utf-8'}),safeName(chartName(c),'svg'));
@@ -667,9 +1324,9 @@ async function readFiles(files){
 async function encodePayload(payload){const text=JSON.stringify(payload);if(!globalThis.CompressionStream)return {encoding:'json',text};const compressed=new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let binary='';for(let i=0;i<compressed.length;i+=32768)binary+=String.fromCharCode(...compressed.subarray(i,i+32768));return {encoding:'gzip-base64',text:btoa(binary)};}
 async function saveWorkspace(){
  stop();const b=$('save-confirm');b.disabled=true;b.textContent=L('打包中…','Packing…');
- try{state.language=language;const scope=workspaceScope(),view=copy(state),filename=safeName($('workspace-filename').value,'html'),encoded=await encodePayload({...rawPayload,metadata:{...(object(rawPayload.metadata)?rawPayload.metadata:{}),workspace_scope:scope},view}),clone=document.documentElement.cloneNode(true),node=clone.querySelector('#payload');
+ try{state.language=language;const scope=workspaceScope(),view={...copy(state),overlays:savedOverlays()},filename=safeName($('workspace-filename').value,'html'),encoded=await encodePayload({...rawPayload,metadata:{...(object(rawPayload.metadata)?rawPayload.metadata:{}),workspace_scope:scope},view}),clone=document.documentElement.cloneNode(true),node=clone.querySelector('#payload');
   node.dataset.encoding=encoded.encoding;node.textContent=encoded.text.replace(/</g,'\\u003c');clone.querySelector('#app').innerHTML='';clone.querySelector('#loading').classList.remove('hide');clone.querySelector('#toast').innerHTML='';clone.querySelector('#toast').classList.add('hide');clone.querySelector('#curve-tooltip').innerHTML='';clone.querySelector('#curve-tooltip').classList.add('hide');
-  const saved=await download(new Blob(['<!doctype html>\n'+clone.outerHTML],{type:'text/html;charset=utf-8'}),filename);if(saved===false)return;$('save-dialog').close();toast(L('已保存工作区：','Saved workspace: ')+workspaceScopeLabel(scope)+L('；包含全部载入数据和图表设置。','; includes all loaded data and figure settings.'));
+  const saved=await download(new Blob(['<!doctype html>\n'+clone.outerHTML],{type:'text/html;charset=utf-8'}),filename);if(saved===false)return;$('save-dialog').close();toast(L('已保存工作区：','Saved workspace: ')+workspaceScopeLabel(scope)+(view.overlays.length?L('，包含比较曲线和实测点。',' · Includes comparison curves and measurements.'):L('；包含全部载入数据和图表设置。','; includes all loaded data and figure settings.')));
  }catch(e){toast(L('保存失败：','Save failed: ')+e.message);}finally{b.disabled=false;b.textContent=L('下载 HTML','Download HTML');}
 }
 function showSource(){
@@ -719,7 +1376,7 @@ with output.open("x", encoding="utf-8") as handle:
     json.dump(payload, handle, ensure_ascii=False, allow_nan=False)
 print(output.resolve())`;
 function showHelp(){
- $('help-content').innerHTML=`<p>${L('① <strong>添加图：</strong>每张图有自己的 species、数值类型和状态量。点击图内任意位置即可选中；在该图的“图设置”中选择叠加或分行。叠加时每个量使用独立且标明单位的纵轴。','① <strong>Add figures:</strong> each has independent species, quantity and state selections. Click anywhere in a figure to select it. Choose overlay or separate lanes in that figure’s settings; overlays give every quantity its own labelled axis.')}</p><p>${L('<strong>横轴与采样顺序：</strong>可用 pH、系统状态或物种数值作为横轴；“沿…比较”决定每条曲线包含哪些采样点。横纵轴始终配对同一个状态点，按采样顺序连线，允许回折和相同横轴值。此时图内播放与 Δ 都按该采样顺序，不会把重复值合并。<br><strong>横轴方向：</strong>在顶部选择“小 → 大”或“大 → 小”，所有图的曲线、刻度与悬停随之改变显示方向，不改变数据、当前点或纵轴范围。使用温度、压力等条件横轴时，左右键与细进度条也按屏幕方向移动，Δ 比较相邻较小横轴值；使用数值横轴时，采样顺序保持不变。指定参考点后，Δ 改为与该点比较。条件播放顺序独立设置。方向会保存在工作区中，并用于 SVG 导出。','<strong>X quantities and sample order:</strong> use pH, another system value or a species quantity on X. The Along selector defines each sample sequence. X and Y always share a state identity; lines follow sample order, retaining turns and duplicate X values. Point playback and Δ follow that sequence without merging repeated values.<br><strong>X-axis direction:</strong> choose Low → High or High → Low at the top. Every figure, tick and hover lookup follows the display direction without changing raw data, the selected sample or Y ranges. With a condition coordinate on X, left/right arrows and the point slider follow screen direction, and Δ compares the adjacent lower-X sample. With a measured quantity on X, sample navigation keeps the chosen sequence. An explicit reference overrides the Δ baseline. Condition playback has its own direction. Workspace saving and SVG export retain the direction.')}</p><p>${L('② <strong>连续浏览：</strong>底部选择温度、压力或轮次等维度，拖进度条或按 ↑ ↓ 切换整组条件。播放同样切换该维度；可反向、调速、循环。没有其他维度时，才退回“图内采样点”。','② <strong>Browse conditions:</strong> choose a dimension at the bottom, such as temperature, pressure or cycle. The main slider, ↑ ↓ and playback change that condition across every figure. Set direction, speed and looping. A single-path dataset falls back to “Sample point”.')}</p><p>${L('③ <strong>图内查看：</strong>悬停曲线显示物种、原始数值、条件和对应纵轴；重叠曲线会列出多个候选。图例悬停可单独高亮。单击图内固定采样点；← → 或细进度条移动采样点。切换条件时，条件横轴保持最近的横轴位置；数值横轴保持最近的采样顺序位置。','③ <strong>Inspect samples:</strong> hover near a curve to identify its species, raw value, condition and axis. Nearby overlapping curves are listed together. Hover a legend entry to highlight its curve. Click selects a sample. Use ← → or the smaller cursor slider. Changing conditions preserves the nearest X position for coordinate axes, or the nearest position in the chosen sample sequence for measured X quantities.')}</p><p>${L('④ <strong>比较：</strong>“叠加此条件”保留当前条件的曲线，再切换其他条件。图例可逐条隐藏。“图设置”可调高度、纵轴范围、顺序或删除；每张图可复制，宽窗口可并排。','④ <strong>Compare:</strong> pin a condition before switching to another. Click legend entries to hide individual curves. Figure settings control height, Y-range scope, order and deletion. Copy figures, or use side-by-side layout on wide windows.')}</p><p>${L('⑤ <strong>定位：</strong>右侧针对正在编辑的图寻找绝对变化、正值倍数变化或阈值区间，可扫描当前情景所有条件。结果可翻页，单击后全部图同步跳转。参考点与书签可以跨条件。收藏后按钮变为实心星号，并更新书签列表；再次点击取消。','⑤ <strong>Locate:</strong> scan a series from the active figure for absolute changes, positive fold changes or threshold crossings, optionally across all conditions in the scenario. Page through matches and click to move every figure together. References and bookmarks can span conditions. A saved point has a filled star and appears in the bookmark list; click again to remove it.')}</p><p>${L('⑥ <strong>保存：</strong>保存工作区下载一份包含当前载入数据、图、语言与位置的 HTML；保存按钮标明点数范围，未载入的轮次或点段不包含在内。原文件不变，刷新未保存的页面会丢失界面修改。SVG 包含标题、图例、条件和当前视野；CSV 输出此图当前条件的所有原始采样点。','⑥ <strong>Save:</strong> download one HTML with all currently loaded data, figures, language and position. The save button shows coverage; unloaded rounds or pages are not included. Originals stay unchanged; reloading without saving loses UI changes. SVG includes title, legend, conditions and the visible view. CSV contains all raw samples at this figure’s current condition.')}</p><hr class="section-separator"><h3>${L('尺度与叠加','Scales and overlays')}</h3><p class="note">${L('默认基准尺度：线性轴包含零，对数轴至少显示一个数量级，并在当前情景内跨条件统一。细小变化不会被自动铺满整个图；需要放大时在该图的“图设置”中选择“局部放大”，图上会明确提示。图设置可改为当前视野范围。多轴叠加便于对照变化位置，但各轴刻度独立，不能依据曲线高度或交点比较不同量的绝对数值。','Default context scale: linear axes include zero, log axes show at least one decade, and ranges stay consistent across conditions in the scenario. Small changes are not automatically expanded to fill the plot. Choose Detail scale explicitly when needed; the chart labels this magnification. Figure settings can limit the range to visible data. Multi-axis overlays align locations, but independent scales mean heights and crossings cannot compare absolute values across quantities.')}</p><h3>${L('数据与限制','Data and limits')}</h3><p class="note">${L('自动识别表中的 species、数值列和常用条件维度；不内置任何体系或元素预设。未知单位保留字段原名。自定义条件可在导入时填写。状态表没有 species 列；物种表必须含 species 和足以唯一匹配状态的匹配列。标识字符串（如 001）保持原义。','Species, numeric columns and common condition dimensions are discovered from the tables; no chemistry or element presets. Unknown units keep the raw field name. Specify custom dimensions at import. The summary has no species column. Species tables need species and join keys that uniquely identify each state. String identifiers such as 001 remain distinct.')}</p><p class="note">${L('保留双精度原值；缺失值与对数非正值不连线。相同情景的横轴采样点并集用于识别缺口；不规则路径可能显示断线，建议用步骤或记录顺序。求解失败标记 false / 0 会被排除；未导出的失败点无法恢复。全部为空、且未知含义的列不会被猜作数值列。','Double-precision values are preserved. Missing or log-incompatible values break lines. The union of sampled X values in a scenario identifies gaps; irregular paths may show breaks, so use steps or record order. Samples marked failed (false / 0) are excluded; unexported failures cannot be recovered. Unknown all-empty columns are not guessed to be numeric.')}</p><p class="note">${L('绝对变化不除以步长；倍数变化只用于正值。变化排名是导航辅助，不代表科学显著性或精确相界。本工具不检验原模型、不调用求解器、不自动监控 Notebook。重算后重新打开导出的结果。大规模数据受浏览器内存与绘图数量限制。','Absolute changes are not divided by step size; fold changes require positive values. Rankings aid navigation, not scientific significance or exact phase boundaries. This tool does not validate the model, call a solver, or watch a notebook. Reopen exported results after a new run. Large datasets are limited by browser memory and figure count.')}</p><details><summary>${L('Notebook 接入：不需要额外 Python 模块','Notebook integration: no extra Python module')}</summary><p class="note">${L('已有 CSV 时直接打开，无需运行下面代码。如需从内存中的 DataFrame 导出，修改变量名后运行，再用“打开结果”选择 JSON。此代码不调用 Reaktoro；文件存在时会停止以防覆盖。','Open existing CSV files directly. To export in-memory DataFrames, adapt the variable names below, run it and open the JSON using Open results. It does not call Reaktoro and refuses to overwrite existing files.')}</p><pre id="notebook-code">${esc(notebookCode)}</pre><button id="copy-notebook" class="small">${L('复制代码','Copy code')}</button></details><p class="note">Result Explorer for Reaktoro 2.2 · ${L('单文件 · 离线 · 本地只读 · 中文 / English','Single file · offline · local read-only · 中文 / English')}</p>`;showDialog('help-dialog');
+ $('help-content').innerHTML=`<p>${L('① <strong>添加图</strong>　每张图可单独选择 species、元素和性质。点击图内任意位置即可选中；在该图的“图设置”中选择叠加或分行。叠加时每个量使用独立且标明单位的纵轴。','① <strong>Add figures:</strong> choose species, elements and properties separately for each figure. Click anywhere in a figure to select it. Choose overlay or separate lanes in that figure’s settings; overlays give every quantity its own labelled axis.')}</p><p>${L('<strong>横轴与采样顺序</strong>　可用溶液性质、元素或 species 数值作为横轴。“采样顺序”决定每条曲线包含哪些采样点。横纵轴始终配对同一个状态点，按采样顺序连线，允许回折和相同横轴值。此时图内播放与 Δ 都按该采样顺序，不会把重复值合并。<br><strong>横轴方向：</strong>在“横轴设置”中选择“小 → 大”或“大 → 小”，所有图的曲线、刻度与悬停随之改变显示方向，不改变数据、当前点或纵轴范围。使用温度、压力等条件横轴时，左右键与细进度条也按屏幕方向移动，Δ 比较相邻较小横轴值；使用数值横轴时，采样顺序保持不变。指定参考点后，Δ 改为与该点比较。条件播放顺序独立设置。方向会保存在工作区中，并用于 SVG 导出。','<strong>X quantities and sample order</strong>　Choose a solution property, element or species quantity on X. Sample sequence determines the points in each series. X and Y always share a state identity; lines follow sample order, retaining turns and duplicate X values. Point playback and Δ follow that sequence without merging repeated values.<br><strong>X-axis direction:</strong> choose Low → High or High → Low under Axis options. Every figure, tick and hover lookup follows the display direction without changing raw data, the selected sample or Y ranges. With a condition coordinate on X, left/right arrows and the point slider follow screen direction, and Δ compares the adjacent lower-X sample. With a measured quantity on X, sample navigation keeps the chosen sequence. An explicit reference overrides the Δ baseline. Condition playback has its own direction. Workspace saving and SVG export retain the direction.')}</p><p>${L('② <strong>连续浏览：</strong>底部选择温度、压力或轮次等维度，拖进度条或按 ↑ ↓ 切换整组条件。播放同样切换该维度；可反向、调速、循环。没有其他维度时，才退回“图内采样点”。','② <strong>Browse conditions:</strong> choose a dimension at the bottom, such as temperature, pressure or cycle. The main slider, ↑ ↓ and playback change that condition across every figure. Set direction, speed and looping. A single-path dataset falls back to “Sample point”.')}</p><p>${L('③ <strong>图内查看：</strong>悬停曲线显示物种、原始数值、条件和对应纵轴；重叠曲线会列出多个候选。图例悬停可单独高亮。单击图内固定采样点；← → 或细进度条移动采样点。切换条件时，条件横轴保持最近的横轴位置；数值横轴保持最近的采样顺序位置。','③ <strong>Inspect samples:</strong> hover near a curve to identify its species, raw value, condition and axis. Nearby overlapping curves are listed together. Hover a legend entry to highlight its curve. Click selects a sample. Use ← → or the smaller cursor slider. Changing conditions preserves the nearest X position for coordinate axes, or the nearest position in the chosen sample sequence for measured X quantities.')}</p><p>${L('④ <strong>比较：</strong>“叠加此条件”保留当前条件的曲线，再切换其他条件。图例可逐条隐藏。“图设置”可调高度、纵轴范围、顺序或删除；每张图可复制，宽窗口可并排。','④ <strong>Compare:</strong> pin a condition before switching to another. Click legend entries to hide individual curves. Figure settings control height, Y-range scope, order and deletion. Copy figures, or use side-by-side layout on wide windows.')}</p><p>${L('⑤ <strong>定位：</strong>右侧针对正在编辑的图寻找绝对变化、正值倍数变化或阈值区间，可扫描当前情景所有条件。结果可翻页，单击后全部图同步跳转。参考点与书签可以跨条件。收藏后按钮变为实心星号，并更新书签列表；再次点击取消。','⑤ <strong>Locate:</strong> scan a series from the active figure for absolute changes, positive fold changes or threshold crossings, optionally across all conditions in the scenario. Page through matches and click to move every figure together. References and bookmarks can span conditions. A saved point has a filled star and appears in the bookmark list; click again to remove it.')}</p><p>${L('⑥ <strong>保存：</strong>保存工作区下载一份包含当前载入数据、图、语言与位置的 HTML；保存按钮标明点数范围，未载入的轮次或点段不包含在内。原文件不变，刷新未保存的页面会丢失界面修改。SVG 包含标题、图例、条件和当前视野；CSV 输出此图当前条件的所有原始采样点。','⑥ <strong>Save:</strong> download one HTML with all currently loaded data, figures, language and position. The save button shows coverage; unloaded rounds or pages are not included. Originals stay unchanged; reloading without saving loses UI changes. SVG includes title, legend, conditions and the visible view. CSV contains all raw samples at this figure’s current condition.')}</p><hr class="section-separator"><h3>${L('尺度与叠加','Scales and overlays')}</h3><p class="note">${L('默认基准尺度：线性轴包含零，对数轴至少显示一个数量级，并在当前情景内跨条件统一。细小变化不会被自动铺满整个图；需要放大时在该图的“图设置”中选择“局部放大”，图上会明确提示。图设置可改为当前视野范围。多轴叠加便于对照变化位置，但各轴刻度独立，不能依据曲线高度或交点比较不同量的绝对数值。','Default context scale: linear axes include zero, log axes show at least one decade, and ranges stay consistent across conditions in the scenario. Small changes are not automatically expanded to fill the plot. Choose Detail scale explicitly when needed; the chart labels this magnification. Figure settings can limit the range to visible data. Multi-axis overlays align locations, but independent scales mean heights and crossings cannot compare absolute values across quantities.')}</p><h3>${L('数据与限制','Data and limits')}</h3><p class="note">${L('自动识别表中的 species、数值列和常用条件维度；不内置任何体系或元素预设。未知单位保留字段原名。自定义条件可在导入时填写。状态表没有 species 列；物种表必须含 species 和足以唯一匹配状态的匹配列。标识字符串（如 001）保持原义。','Species, numeric columns and common condition dimensions are discovered from the tables; no chemistry or element presets. Unknown units keep the raw field name. Specify custom dimensions at import. The summary has no species column. Species tables need species and join keys that uniquely identify each state. String identifiers such as 001 remain distinct.')}</p><p class="note">${L('保留双精度原值；缺失值与对数非正值不连线。相同情景的横轴采样点并集用于识别缺口；不规则路径可能显示断线，建议用步骤或记录顺序。求解失败标记 false / 0 会被排除；未导出的失败点无法恢复。全部为空、且未知含义的列不会被猜作数值列。','Double-precision values are preserved. Missing or log-incompatible values break lines. The union of sampled X values in a scenario identifies gaps; irregular paths may show breaks, so use steps or record order. Samples marked failed (false / 0) are excluded; unexported failures cannot be recovered. Unknown all-empty columns are not guessed to be numeric.')}</p><p class="note">${L('绝对变化不除以步长；倍数变化只用于正值。变化排名是导航辅助，不代表科学显著性或精确相界。本工具不检验原模型、不调用求解器、不自动监控 Notebook。重算后重新打开导出的结果。大规模数据受浏览器内存与绘图数量限制。','Absolute changes are not divided by step size; fold changes require positive values. Rankings aid navigation, not scientific significance or exact phase boundaries. This tool does not validate the model, call a solver, or watch a notebook. Reopen exported results after a new run. Large datasets are limited by browser memory and figure count.')}</p><details><summary>${L('Notebook 接入：不需要额外 Python 模块','Notebook integration: no extra Python module')}</summary><p class="note">${L('已有 CSV 时直接打开，无需运行下面代码。如需从内存中的 DataFrame 导出，修改变量名后运行，再用“打开结果”选择 JSON。此代码不调用 Reaktoro；文件存在时会停止以防覆盖。','Open existing CSV files directly. To export in-memory DataFrames, adapt the variable names below, run it and open the JSON using Open results. It does not call Reaktoro and refuses to overwrite existing files.')}</p><pre id="notebook-code">${esc(notebookCode)}</pre><button id="copy-notebook" class="small">${L('复制代码','Copy code')}</button></details><p class="note">Result Explorer for Reaktoro 2.2 · ${L('单文件 · 离线 · 本地只读 · 中文 / English','Single file · offline · local read-only · 中文 / English')}</p>`;showDialog('help-dialog');
 }
 
 // Delegated handlers survive language switches. Range keyboard behavior is
@@ -729,7 +1386,7 @@ document.addEventListener('keydown',e=>{
  const tag=e.target.tagName,isRange=tag==='INPUT'&&e.target.type==='range';
  if((['INPUT','SELECT','TEXTAREA'].includes(tag)&&!isRange)||e.target.isContentEditable)return;
  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();stop();if(e.key==='ArrowLeft'||e.key==='ArrowRight')movePointOnScreen(e.key==='ArrowRight'?1:-1);else moveBrowse(e.key==='ArrowDown'?1:-1);}
- else if(e.code==='Space'&&tag!=='BUTTON'){e.preventDefault();play();}
+ else if(e.code==='Space'&&tag!=='BUTTON'&&tag!=='SUMMARY'&&allPaths.length>1){e.preventDefault();play();}
 },true);
 const navigationButtons=new Set(['previous-condition','next-condition','previous-point','next-point']);
 let heldNavigation=null,heldClick=null;
@@ -755,8 +1412,10 @@ document.addEventListener('change',e=>{
  if(id==='language'){const viewport=captureViewport(),dialog=captureDialogDraft();stop();cancelPointer();clearTimeout(toastTimer);$('toast').classList.add('hide');language=el.value;if(state)state.language=language;buildShell();if(model)render(false);restoreViewport(viewport);restoreDialogDraft(dialog);return;}
  if(!model)return;
  if(id==='x-search'){renderXAxisOptions();return;}
- if(el.matches('[data-select]')){stop();const c=chart(),key=c.tab==='species'?'selectedSpecies':'selectedStates';c[key]=el.checked?unique([...c[key],el.dataset.select]):c[key].filter(x=>x!==el.dataset.select);if(el.checked)c.hidden=c.hidden.filter(id=>!id.startsWith(el.dataset.select+'|'));state.changePage=0;render(false);return;}
+ if(el.matches('[data-select]')){stop();const c=chart(),key=selectionKey(c);c[key]=el.checked?unique([...c[key],el.dataset.select]):c[key].filter(x=>x!==el.dataset.select);if(el.checked)c.hidden=c.hidden.filter(id=>!id.startsWith(el.dataset.select+'|'));state.changePage=0;render(false);return;}
+ if(id==='inspector-element'){renderDistributions(activeId());return;}
  if(id==='active-chart'){selectChart(el.value);return;}
+ if(id==='element-measure'){stop();chart().elementMeasure=el.value;state.changePage=0;render(false);return;}
  if(id==='measure'){stop();chart().measure=el.value;state.changePage=0;render(false);return;}
  if(el.matches('[data-mark-mode]')){const c=state.charts.find(c=>c.id===el.dataset.markMode);c.markMode=el.value;renderPlots();updatePoint();return;}
  if(id==='plot-scope'){stop();state.plotScope=el.value==='all'?'all':'current';state.zoom=null;render(false);return;}
@@ -765,11 +1424,12 @@ document.addEventListener('change',e=>{
  if(id==='phase-filter'){chart().phase=el.value;renderLibrary();return;}
  if(id==='selected-only'){chart().selectedOnly=el.checked;renderLibrary();return;}
  if(id==='x-axis'){
-  const species=model.bySpecies.get(el.value);let axis=el.value;
+  const species=model.bySpecies.get(el.value),element=model.byElement.get(el.value);let axis=el.value;
+  if(element)axis='x:'+JSON.stringify([element.id,model.byAxis.get(state.axis)?.element?model.byAxis.get(state.axis).key:chart().elementMeasure]);
   if(species){const measures=species.axisMeasures,previous=model.byAxis.get(state.axis)?.key;axis='x:'+JSON.stringify([species.id,measures.includes(previous)?previous:measures.includes(chart().measure)?chart().measure:measures[0]]);}
   const wasMetric=metricAxis();setXAxis(axis,!wasMetric&&model.byAxis.has(axis)?defaultPathAxis():undefined);return;
  }
- if(id==='x-measure'){const a=model.byAxis.get(state.axis);if(a?.species)setXAxis('x:'+JSON.stringify([a.species.id,el.value]));return;}
+ if(id==='x-measure'){const a=model.byAxis.get(state.axis);if(a?.element||a?.species)setXAxis('x:'+JSON.stringify([(a.element||a.species).id,el.value]));return;}
  if(id==='path-axis'){setXAxis(state.axis,el.value);return;}
 
  if(id==='x-direction'){stop();cancelPointer();state.xDirection=el.value==='desc'?'desc':'asc';renderPlots();updatePoint();return;}
@@ -805,15 +1465,30 @@ document.addEventListener('click',async e=>{
  if(el.dataset.deleteChart){stop();const at=state.charts.findIndex(c=>c.id===el.dataset.deleteChart),old=copy(state.charts[at]);state.charts.splice(at,1);let placeholder=null;if(!state.charts.length){placeholder=newChart();state.charts.push(placeholder);}if(state.activeChart===old.id)state.activeChart=state.charts[Math.min(at,state.charts.length-1)].id;render(false);toast(L('图已删除。','Figure deleted.'),()=>{if(placeholder&&state.charts.length===1&&!selectedSeries(state.charts[0]).length)state.charts=[];state.charts.splice(at,0,old);state.activeChart=old.id;render(false);});return;}
  if(id==='undo'&&undoAction){const action=undoAction;undoAction=null;action();$('toast').classList.add('hide');return;}
  if(el.dataset.exportFigure){exportFigure(el.dataset.exportFigure);return;}
- if(id==='tab-species'||id==='tab-states'){chart().tab=id.slice(4);renderLibrary();return;}
- if(id==='select-matches'){stop();const c=chart(),key=c.tab==='species'?'selectedSpecies':'selectedStates';c[key]=unique([...c[key],...libraryMatches().map(s=>s.id)]);state.changePage=0;render(false);return;}
- if(id==='clear-selection'){stop();chart()[chart().tab==='species'?'selectedSpecies':'selectedStates']=[];state.changePage=0;render(false);return;}
+ if(['tab-species','tab-states','tab-elements'].includes(id)){chart().tab=id.slice(4);renderLibrary();return;}
+ if(id==='select-matches'){stop();const c=chart(),key=selectionKey(c);c[key]=unique([...c[key],...libraryMatches().map(s=>s.id)]);state.changePage=0;render(false);return;}
+ if(id==='clear-selection'){stop();chart()[selectionKey(chart())]=[];state.changePage=0;render(false);return;}
+ if(el.dataset.clearOverlays){
+  const id=el.dataset.clearOverlays,removed=overlays.filter(o=>o.chart===id);
+  overlays=overlays.filter(o=>o.chart!==id);
+  renderPlots();updatePoint();
+  toast(L('已清除此图的叠加数据，包括隐藏项。','All overlays in this figure were cleared, including hidden ones.'),()=>{
+   if(state.charts.some(c=>c.id===id)){overlays.push(...removed);renderPlots();updatePoint();}
+  });return;
+ }
+ if(el.dataset.removeOverlay){
+  const i=overlays.findIndex(o=>o.id===el.dataset.removeOverlay);if(i<0)return;
+  const [removed]=overlays.splice(i,1);
+  renderPlots();updatePoint();
+  toast(L('已移除叠加数据。','Overlay removed.'),()=>{overlays.splice(i,0,removed);renderPlots();updatePoint();});return;
+ }
  if(el.dataset.legend){stop();const c=state.charts.find(c=>c.id===el.dataset.chart),key=el.dataset.legend;c.hidden=c.hidden.includes(key)?c.hidden.filter(x=>x!==key):[...c.hidden,key];renderPlots();updatePoint();return;}
  if(consumeHeldClick(id))return;
  if(el.dataset.useMeasure){const c=state.charts.find(c=>c.id===el.dataset.useMeasure);if(c)c.measure=el.dataset.measure;render(false);return;}
  if(id==='previous-condition'||id==='next-condition'){stop();moveBrowse(id==='next-condition'?1:-1);return;}
  if(id==='previous-point'||id==='next-point'){stop();movePointOnScreen(id==='next-point'?1:-1);return;}
  if(id==='play'){play();return;}if(id==='zoom-near'){stop();zoomNear();return;}if(id==='reset-zoom'){state.zoom=null;renderPlots();updatePoint();return;}
+ if(id==='export-element-point'){exportElementPoint();return;}
  if(id==='pin-path'){stop();if(!matchingPins().some(p=>fixedKeys().every(k=>same(p.fixed[k],state.fixed[k]))))state.pins.push({id:'pin-'+(++pinSerial),axis:state.axis,pathAxis:pathAxis(),fixed:{...state.fixed},facets:{...state.facets}});else toast(L('此条件已叠加。','This condition is already pinned.'));render(false);return;}
  if(el.dataset.removePin){const key=el.dataset.removePin;state.pins=state.pins.filter(p=>p.id!==key);state.charts.forEach(c=>c.hidden=c.hidden.filter(h=>!h.endsWith('|'+key)));render(false);return;}
  if(id==='set-reference'){state.reference=activeId();updatePoint();return;}if(id==='clear-reference'){state.reference=null;updatePoint();return;}
@@ -824,7 +1499,28 @@ document.addEventListener('click',async e=>{
  if(id==='changes-prev'||id==='changes-next'){state.changePage+=id==='changes-next'?1:-1;renderLocator();return;}
  if(id==='export-csv'){stop();exportCSV();}
 });
-function pointerInfo(e){const hit=e.target.closest('.hit-area');if(!hit||!slice.length)return null;const spec=plotSpecs[Number(hit.dataset.plot)],svg=hit.closest('svg'),box=svg.getBoundingClientRect(),px=(e.clientX-box.x)/box.width*spec.W,py=(e.clientY-box.y)/box.height*spec.H,f=(px-spec.L)/(spec.W-spec.L-spec.R),t=spec.reversed?1-f:f,x=spec.xLog?10**((1-t)*spec.txlo+t*spec.txhi):(1-t)*spec.xlo+t*spec.xhi;const p={spec,svg,px,py,x,id:slice[nearestIndex(slice,x)]};if(sampleOrder()||spec.scatter||state.plotScope==='all'){const hit=curveHits(p)[0];if(hit)p.id=hit.id;else return null;}return p;}
+function overlayHit(spec,px,py){
+ let best=null,distance=7;
+ for(const axis of spec.axes)for(const o of axis.observations){
+  for(const p of o.samples){
+   const dx=Math.abs(px-p.px);
+   if(!finite(dx)||dx>distance)continue;
+   const d=Math.hypot(dx,py-p.py);
+   if(d<distance||(d===distance&&!o.run)){best={axis,o,p};distance=d;}
+  }
+ }
+ return best;
+}
+function showOverlayTooltip({axis,o,p},e){
+ const tip=$('curve-tooltip'),point=o.run?p:model.points[p.i];
+ const round=o.run?o.cycle:roundOf(p.i),step=point.step??point.step_index;
+ const where=[L('第 '+round+' 轮','Round '+round),L('第 '+step+' 步','Step '+step)];
+ if(finite(point.temperature_c)&&curveAxis()!=='temperature_c')where.push(nice(point.temperature_c)+' °C');
+ if(finite(point.pressure_bar)&&curveAxis()!=='pressure_bar')where.push(nice(point.pressure_bar)+' bar');
+ tip.innerHTML='<div class="hover-entry"><strong style="color:'+o.color+'">'+esc(o.text)+'</strong><div class="note">'+esc(where.join(' · '))+'</div><div>'+esc(label(state.axis)+' '+nice(p.x,10)+' '+unit(state.axis))+'</div><div class="number">'+esc(axis.title+'  '+nice(p.value,10))+'</div></div>';
+ tip.classList.remove('hide');placeTooltip(tip,e);
+}
+function pointerInfo(e){const hit=e.target.closest('.hit-area');if(!hit||!slice.length)return null;const spec=plotSpecs[Number(hit.dataset.plot)],svg=hit.closest('svg'),box=svg.getBoundingClientRect(),px=(e.clientX-box.x)/box.width*spec.W,py=(e.clientY-box.y)/box.height*spec.H,f=(px-spec.L)/(spec.W-spec.L-spec.R),t=spec.reversed?1-f:f,x=spec.xLog?10**((1-t)*spec.txlo+t*spec.txhi):(1-t)*spec.xlo+t*spec.xhi;const p={spec,svg,px,py,x,id:slice[nearestIndex(slice,x)]};p.overlay=overlayHit(spec,px,py);if(p.overlay)return p;if(sampleOrder()||spec.scatter||state.plotScope==='all'){const hit=curveHits(p)[0];if(hit)p.id=hit.id;else return null;}return p;}
 function clearCurveHover(){hoverCurve=null;const tip=$('curve-tooltip');if(tip)tip.classList.add('hide');document.querySelectorAll('.series-layer.dimmed,.series-layer.highlighted').forEach(e=>{e.classList.remove('dimmed','highlighted');});}
 function highlightCurves(gi,ids){document.querySelectorAll('.series-layer').forEach(e=>{const here=e.closest('svg').dataset.gi===String(gi);e.classList.toggle('highlighted',here&&ids.includes(e.dataset.seriesCurve));e.classList.toggle('dimmed',here&&!ids.includes(e.dataset.seriesCurve));});}
 function lowerBound(values,x){let lo=0,hi=values.length;while(lo<hi){const m=(lo+hi)>>1;if(values[m]<x)lo=m+1;else hi=m;}return lo;}
@@ -839,7 +1535,10 @@ function curveHits(p){
 }
 function showCurveTooltip(p,e){
  const hits=curveHits(p);if(!hits.length){clearCurveHover();return;}const shown=hits.slice(0,6);highlightCurves(p.spec.gi,shown.map(h=>h.path.curveId));hoverCurve={chartId:p.spec.chartId,gi:p.spec.gi,matches:hits.map(h=>({id:h.id,curveId:h.path.curveId,name:h.path.name,key:h.path.key,value:h.path.values[h.id],pathLabel:h.path.pathLabel,axis:h.path.axis.tag}))};
- const tip=$('curve-tooltip');tip.innerHTML=(hits.length>1?`<div class="note">${L('此处附近曲线','Nearby curves')}: ${hits.length}${hits.length>shown.length?' · '+L('显示前 6 条','showing first 6'):''}</div>`:'')+shown.map(h=>{const s=h.path,point=model.points[h.id];return `<div class="hover-entry"><strong style="color:${s.color}">${esc(seriesName(s))}</strong><div class="note">${esc((s.axis.tag?s.axis.tag+' · ':'')+withUnit(s.key))}${s.phase?' · '+esc(s.phase):''} · ${esc(s.pathLabel)}</div><div class="number">${esc(nice(s.values[h.id],10))} <span class="unit">${esc(s.unit)}</span></div><div class="note">${L('附近采样点','Nearby saved sample')}: ${esc(label(state.axis))} ${esc(nice(xValue(h.id)))} ${esc(unit(state.axis))}</div></div>`;}).join('');tip.classList.remove('hide');
+ const tip=$('curve-tooltip');tip.innerHTML=(hits.length>1?`<div class="note">${L('此处附近曲线','Nearby curves')}: ${hits.length}${hits.length>shown.length?' · '+L('显示前 6 条','showing first 6'):''}</div>`:'')+shown.map(h=>{const s=h.path,point=model.points[h.id];return `<div class="hover-entry"><strong style="color:${s.color}">${esc(seriesName(s))}</strong><div class="note">${esc((s.axis.tag?s.axis.tag+' · ':'')+(s.kind==='element'?elementTitle(s.key):withUnit(s.key)))}${s.phase?' · '+esc(s.phase):''} · ${esc(s.pathLabel)}</div><div class="number">${esc(nice(s.values[h.id],10))} <span class="unit">${esc(s.unit)}</span></div><div class="note">${L('附近采样点','Nearby saved sample')}: ${esc(label(state.axis))} ${esc(nice(xValue(h.id)))} ${esc(unit(state.axis))}</div></div>`;}).join('');tip.classList.remove('hide');
+ placeTooltip(tip,e);
+}
+function placeTooltip(tip,e){
  let left=e.clientX+15,top=e.clientY+15;tip.style.left='0px';tip.style.top='0px';const box=tip.getBoundingClientRect();if(left+box.width>innerWidth-8)left=e.clientX-box.width-15;if(top+box.height>innerHeight-8)top=e.clientY-box.height-15;tip.style.left=Math.max(8,left)+'px';tip.style.top=Math.max(8,top)+'px';
 }
 document.addEventListener('pointermove',e=>{
@@ -851,11 +1550,12 @@ document.addEventListener('pointermove',e=>{
   if(hovering!==null&&e.target.closest('.inspector')){if(pointerFrame)cancelAnimationFrame(pointerFrame);pointerFrame=null;clearCurveHover();return;}
   if(hovering!==null){cancelPointer();updatePoint();}else clearCurveHover();return;
  }
+ if(p.overlay){const reset=hovering!==null;cancelPointer();if(reset)updatePoint();showOverlayTooltip(p.overlay,e);return;}
  if(pointerFrame)cancelAnimationFrame(pointerFrame);pointerFrame=requestAnimationFrame(()=>{pointerFrame=null;hovering=p.id;updatePoint();showCurveTooltip(p,e);});
 });
 document.addEventListener('pointerleave',()=>{if(model){cancelPointer();updatePoint();}});
 document.addEventListener('click',e=>{if(!model)return;const fig=e.target.closest('.figure');if(fig)selectChart(fig.dataset.figure);},true);
-document.addEventListener('click',e=>{if(!model)return;const p=pointerInfo(e);if(p){stop();if(slice.includes(p.id))setPoint(slice.indexOf(p.id));else jumpTo(p.id);}});
+document.addEventListener('click',e=>{if(!model)return;const p=pointerInfo(e);if(p&&!p.overlay){stop();if(slice.includes(p.id))setPoint(slice.indexOf(p.id));else jumpTo(p.id);}});
 document.addEventListener('toggle',e=>{if(model&&e.target.id==='all-values-details'&&e.target.open)renderAllValues();},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();cancelPointer();}});
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();document.body.classList.add('drop-active');}});

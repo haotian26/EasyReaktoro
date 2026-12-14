@@ -1,163 +1,132 @@
 # EasyReaktoro
 
-**English and 简体中文** — switch instantly in Settings → General → Interface language. Database management, equilibrium simulations and the result viewer share the same language. Switching preserves your inputs, code, plots and saved data.
+EasyReaktoro is an unofficial macOS interface for Reaktoro. Manage thermodynamic databases, model equilibrium and reaction paths, build predominance diagrams, and compare calculations with measurements.
 
-EasyReaktoro 是面向 Reaktoro 的非官方 macOS 图形界面。v0.17.1 提供数据库发现、浏览、组建、编辑、验证、导出、Python/notebook RTDB 读取接口，以及平衡模拟工作台。模拟用路径位置与反应轮次组织单点平衡、温压扫描和多轮水岩反应，可在同一次反应中同时改变温压、composition 每份含量、加入份数和物料取用比例。首次起点、首轮后续位置、后续轮起点和后续轮其余位置分别列出实际加入的 composition 或反应后物料，可按相态或指定 species 取用，支持分流、混合与回流。可一键切换图形设置与完整分模块 Python 程序，保留参数与自定义求解代码；全部代码随设置和结果保存。
+EasyReaktoro 是 Reaktoro 的非官方 macOS 图形界面，可管理热力学数据库，计算单点平衡、多轮水岩反应和优势图，并在同一张图上比较模拟结果与实测值。
 
-应用依赖用户自行安装的外部 Reaktoro Python 环境，不打包 Python、Reaktoro、官方数据库或个人数据库。
+[English](#quick-start) · [简体中文](#快速上手) · [v0.25.1 Release](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.25.1) · [更新日志](CHANGELOG.md)
 
-源码仓库：[haotian26/EasyReaktoro](https://github.com/haotian26/EasyReaktoro)。项目代码采用 [MIT 许可证](LICENSE)；第三方代码和品牌标识的边界见 [第三方说明](THIRD_PARTY_NOTICES.md)。可从 [GitHub Releases](https://github.com/haotian26/EasyReaktoro/releases) 下载 macOS 安装包。
+| Download / 下载 | Use / 用途 |
+| --- | --- |
+| [EasyReaktoro-v0.25.1.dmg](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/EasyReaktoro-v0.25.1.dmg) | Desktop app for Apple Silicon Macs running macOS 13 or later · macOS 桌面应用 |
+| [easyreaktoro 0.7.3](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/easyreaktoro-0.7.3-py3-none-any.whl) | Python API and CLI for simulations and analysis · 独立模拟与分析接口 |
+| [easyreaktoro-rtdb 0.7.3](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/easyreaktoro_rtdb-0.7.3-py3-none-any.whl) | Load RTDB files into Reaktoro in Python or Jupyter · 独立数据库读取器 |
 
-## 运行
+Choose the one you need. All three use an external Python environment with Reaktoro for calculations. Each package is distributed without databases.
 
-支持 Apple Silicon macOS 13 及以上；已在装有外部 Reaktoro 的独立用户 Apple Silicon macOS 虚拟机验收；尚未覆盖从零安装 Reaktoro，Intel Mac 与 Windows 也尚未验收。从 [v0.17.1 Release](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.17.1) 下载 `EasyReaktoro-v0.17.1.dmg`，打开后将 EasyReaktoro 拖入 Applications。安装包采用 ad-hoc 签名，未经 Apple 公证；仍需自行安装外部 Reaktoro Python 环境。Git 仓库不包含 `.app`，从源码运行请按下文构建。已有本地构建包的用户可在 Finder 双击 `release/EasyReaktoro-v0.17.1.app`，或运行：
+按需下载其中一项即可。计算需要自行安装含 Reaktoro 的 Python 环境。安装包均不附带数据库。
 
-```bash
-open release/EasyReaktoro-v0.17.1.app
-```
+## Quick start
 
-首次启动时，应用会自动探测可用的 Reaktoro 环境。也可以选择具体的 Reaktoro Python，或选择 Conda/Reaktoro 环境目录。存在多个环境时可在“设置 → Reaktoro 环境”中切换、测试连接并查看诊断。
+1. Open the DMG and drag **EasyReaktoro.app** to **Applications**. The app is ad hoc signed and has not been notarized by Apple. macOS may ask you to confirm its source.
+2. Open the app. In **Settings → Reaktoro environment**, check the detected interpreter or select the Python executable or environment folder. The reference environment is Python 3.12 with Reaktoro 2.13.0. Switch languages in **Settings → General → Interface language**.
+3. Choose **New simulation**. Check the database shown at the top. You can use a system database from Reaktoro or open an existing `.rtdb` file.
 
-自动探测不是固定路径：应用会检查环境变量、`/Applications` 下的应用环境、常见 Homebrew/Conda/Mamba 安装位置、用户级 Conda/Micromamba/Pyenv 环境以及系统 Python，并只显示能够真实导入 Reaktoro 的候选项。候选项按 Python 规范路径、环境根目录和 Reaktoro 版本去重。
+### Run a calculation
 
-## v0.17.1
+| Step | What to set |
+| --- | --- |
+| **System species** | Choose all species allowed at equilibrium, including possible products. |
+| **Initial materials** | Define the starting compositions and any later additions in mol, g or kg. |
+| **Calculation process** | Enter temperature (°C), pressure (bar) and composition. For a single point, check the displayed model and choose **Run**. Select the model name to change its parameters. |
 
-- 局部条件直接编辑并保留继承规则；错误提示定位到具体输入，公式变量就地说明，连续输入按一次撤销处理。
-- 预览与校验按每轮实际长度处理；保留暂未经过的位置设置，明确显示当前生效范围，避免引用不存在的前轮位置。
-- 跨页书签可定位到实际结果；返回结果首页会取消未完成的跳转，继续查看时保留位置和图表设置。
+**Add step** extends a path. **Add round** repeats a path with its own inputs and transfer rules. Horizontal arrows show transfers from the previous step. Vertical arrows show transfers from the same position in the previous round. Check both in the preview before running.
 
-## v0.17.0
+For a **Predominance diagram**, select two axes and the fixed conditions. Each node starts from fresh inputs. Aqueous predominance compares the amount of a chosen element in each aqueous species. Mineral assemblages report coexisting minerals above the specified threshold. Failed nodes remain unclassified. Check boundary locations with a finer grid.
 
-- **直接定义反应步骤**：首轮与后续轮次分别填写初始步、后续步的 T、P、Composition；数值、公式和结束条件都在同一页编辑。预览、Python 参数代码与实际计算使用同一份设置。
-- **可展开的流程示意图**：短流程直接显示，长流程按重复步骤概括；显示实际物料传递、数值范围和局部条件，可跳到任意位置查看连续的附近步骤。
-- **局部设置保持原规则**：只覆盖实际修改的参数，例如修改温度后，未改动的 Psat(T) 仍随温度计算。各轮长度不同时，拒绝引用上一轮不存在的位置。
+### Explore and share results
 
-- **数据库历史版本**：保存有改动的个人数据库时保留上一版，默认每库保留 10 份。在“操作 → 历史版本”中查看变化、恢复为新副本、删除版本或调整保留设置。历史存放在当前用户的应用数据目录，不修改原来的导出文件。
-- **Reaktoro 连接帮助**：未找到环境时提供官方安装说明、选择环境文件夹和选择 Python；区分所选 Python 缺少 Reaktoro 与其他连接错误。Reaktoro 仍由用户自行安装。
-- **pH 与气体逸度目标**：在“计算流程 → 添加指定条件”添加，指定调节物质或气体、作用范围及变化方式。目标可按步、轮次和局部设置变化；所需外部物质交换量计入逐点与累计元素收支，随结果保存。
+- **Elements** shows phase and species contributions at a selected point. Export a point breakdown or element totals for the whole run.
+- **Add measurements** accepts pasted data or a table. Match by temperature and pressure, or by round and step if conditions repeat. Choose **Compare → Show on chart**.
+- **Compare runs** adds other runs to a reaction path chart. Each run uses its own samples. If a new X quantity is missing, add the run again on that axis. Switching back restores the earlier coordinates. Choose **Inputs and differences** to inspect a point-by-point comparison.
+- **Save workspace** creates an offline HTML file. It includes the loaded results and all overlays, even hidden measurements and comparison coordinates for other axes. Use **Figure settings** to clear overlays before sharing if needed. A complete run folder also contains a database snapshot.
 
+### Work with databases
 
+Use **Compare** to inspect two to six species at a common temperature and pressure. Check reaction stoichiometry and standard states before comparing log K. Use **Dependencies** to trace related species and local runs. **Sources → Manage references** lets you update a citation for selected species.
 
-## 当前工作区
+Open the RTDB you want to update and choose **Compare and merge databases** from the database menu. Review dependencies and conflicts before applying the selection. Save to write the changes. To distribute a subset, use **Export → Share a database copy (RTDB)**. Review the included dependencies, references and permissions.
 
-首页按数据库与物种管理、构建平衡计算、查看与比较结果组织入口，左侧窄导航同时显示图标和名称。数据库选择将“我的数据库”与只读“系统数据库”分开展示，可分别搜索；紧凑列表显示名称、物种数和元素数。自己的数据库从文件读取实际数量，未保存的修改单独标记；为模拟选择数据库后直接进入模拟。结果可独立打开，不要求先选数据库或连接 Reaktoro。
+The [Python API and CLI guide](docs/PYTHON_API.md) includes a two-point brine example using an official database. The same guide covers standalone installation, measurements and reproducible calculations.
 
-数据库使用顶部统一操作栏，搜索与详情占据窗口主体。名称、化学式（支持下标输入）、原始名称和模型可以组合查找；精确匹配优先。⌘F 搜索，↑↓ 浏览当前页，Enter 查看。元素周期表、相态和模型可组合筛选，页码可直接跳转。
+## 快速上手
 
-模拟可一键切换图形设置与 Python 代码。六个参数模块与图形界面同步，`schedule` 保存计算规模、各参数的变化方式和局部设置，随后八个执行模块展示并实际运行体系构建、平衡求解、物料库存、逐位置与逐轮传递和结果保存。修改执行模块进入自定义模式，返回图形界面保留代码；每次运行在全新独立进程中从头执行全部模块。详见 [模拟说明](docs/SIMULATION.md)。
+1. 打开 DMG，将 **EasyReaktoro.app** 拖到“应用程序”。应用采用 ad-hoc 签名，未经 Apple 公证，macOS 可能要求确认来源。
+2. 在“设置 → Reaktoro 环境”检查连接。可选择 Python 可执行文件或环境文件夹。参考环境为 Python 3.12 和 Reaktoro 2.13.0。通过“设置 → 常规 → 界面语言”切换中英文。
+3. 点“新建模拟”，核对右上角的数据库。可用外部 Reaktoro 提供的系统数据库，也可打开自己的 `.rtdb`。新模拟优先使用已打开的数据库，其次使用默认数据库。
 
-模拟底部显示当前填写进度和可直接定位的缺项；“已填写”只表示基础字段完整，运行前仍由 Reaktoro 检查。活度模型将必要参数放在公式前面，逐项说明缺失的离子尺寸或来源。结果首点计算中、空图表和失败状态均提供对应操作，避免停留在无法继续的页面。
+### 设置模拟
 
-## 基本使用
+| 步骤 | 需要填写的内容 |
+| --- | --- |
+| **系统 species** | 选择允许参与平衡的全部 species，包括可能生成的产物。水相体系需选择一个水溶剂。 |
+| **初始物质** | 定义初始和补充投料，每份 composition 中的数量可用 mol、g 或 kg。 |
+| **计算流程** | 填写温度（°C）、压力（bar）和 Composition。单点模拟核对模型后即可运行。点模型名称可修改参数。 |
 
-1. 在首页确认 Reaktoro 已连接；未连接时仍可离线打开和编辑 `.rtdb`，但电脑上需要可用的外部 Python 3。离线不代表应用自带 Python。
-2. 进入“数据库”查看“我的数据库”和由外部 Reaktoro 提供的 PHREEQC、SUPCRT、NASA 数据库。
-3. 系统数据库为只读。可选择物种创建可编辑 `.rtdb`，或尝试复制整个数据库；依赖缺失或循环会阻止提交。
-4. 可编辑数据库的工具栏直接提供“新建物种”。创建时先从 118 元素周期表选择组成和数量，再指定电荷、相态及模型；系统生成的化学式可以继续修改并实时预览。模型参数、有效温压范围、形成反应和扩展 Debye–Hückel 离子尺寸均使用图形化字段，不输入 JSON。
-5. MRB 既可直接填写三个参数，也可输入至少三组温度、压力与 \(pK\) 或 \(\log K\) 数据进行真实最小二乘拟合。形成反应通过可搜索的已有物种选择器输入，并实时显示排版后的反应式。
-6. 参考文献可以直接整段粘贴；作者、年份、题目、期刊和 DOI 等结构化字段仅在需要时展开填写。
-7. 数据库显示名称采用 `.rtdb` 文件名；从系统数据库创建时在系统保存面板中直接命名文件。
-8. 可编辑数据库还支持从 YAML、其他 `.rtdb` 或安全的已转换数据文件夹导入、验证、保存及另存为。
-9. “保留模型参数（YAML）”导出 Reaktoro 支持的记录，并在保存前重新加载验证；“温压插值数据（YAML）”按指定温压网格采样，并检查插值误差。
+点“添加一步”延长反应路径，点“增加一轮”设置后续轮次。预览图中，横向箭头表示从前一步取料，纵向箭头表示从上一轮同一位置取料。设置温压变化时还需单独指定物料来源及比例。
 
-使用提示：`⌘S` 保存当前页面的数据库、模拟设置或结果工作区；数据库页的 `⌘F` 聚焦物种搜索。物种表单顶部可跳转章节，底部固定显示保存操作；保存物种后会定位到该记录。周期表支持元素符号、中英文检索，单个精确匹配可按 Enter 选择；筛选只有点击“应用筛选”才生效，取消不改变当前筛选。重要错误会保留到手动关闭。
+- 步骤和轮次从 0 开始计数。`i = 3` 共计算 4 步，`N = 2` 共计算 3 轮。满足结束条件的当前步仍会计算。
+- `T-50` 表示比前一步降低 50 °C。`Psat(T)` 按本步温度计算纯水参考饱和蒸气压，适用于 0.01 ≤ T < 373.946 °C。它不计算盐水泡点，也不会自动添加气相。
+- 选择“优势图”后，在“优势图设置”指定双轴和固定条件。每个网格点独立求平衡。水相优势区依据指定元素在各水相 species 中的摩尔数划分，矿物组合显示超过阈值的共存矿物。失败点不参与分区。边界精度受网格间距限制。
+- 图形设置与 Python 参数代码同步。改动执行代码后，计算使用自定义程序。运行他人提供的设置前请检查代码。详见[模拟使用说明](docs/SIMULATION.md)。
 
-同名且来源无法确定的形成反应不会自动绑定任意记录，会显示具体引用链和候选来源。导出仅接受 `.yaml` / `.yml`，并检查符号链接的实际目标，防止覆盖 `.rtdb`。自定义模型详情中的参数名称和单位来自统一模型定义，不从数值猜测。
+### 查看、比较与保存结果
 
-关闭有未保存修改的数据库时必须选择保存、放弃或取消；保存失败不会关闭数据库。
+- 在“元素”中选择指标和元素名。点击采样点查看各相及 species 的贡献，可导出当前点明细或整次运行的元素总量。矿物宜查看物质的量或净变化量，molality 仅适用于水相溶质。
+- 在反应路径主图点“添加实测数据”，粘贴或导入测量值，点“对照 → 叠加到主图”。温压重复时按轮次和位置匹配。
+- 选好横纵轴后点“比较模拟”，勾选其他结果并点“添加到图中”。各组保留自己的采样点，步数和温压可以不同。以 pH 等性质作横轴时，默认显示同一采样点的 X/Y 散点。若其他模拟还没有该横轴数据，在当前横轴重新添加即可。切回原横轴时保留已读取的坐标。
+- 要核对输入或计算差值，点“输入差异与逐点比较”，也可从结果历史依次勾选 2 至 6 组进行比较。解释差值前先核对各点的实际温压。
+- “保存工作区”将已载入的结果和图表设置存入离线 HTML。文件也包含隐藏的实测点和其他横轴的比较数据。分享前可在“图设置”清除叠加数据。完整运行目录中的 `input.json` 含数据库快照，分享时请留意数据范围。
 
-“保存物种”和 MRB“拟合完成”先更新当前数据库/表单；仍需点击数据库“保存”才写入 `.rtdb` 文件。拟合结果会说明当前写入状态，保存失败时保留修改。
+### 管理数据库
 
-若文件被其他程序修改、删除或正在由其他 SQLite 程序写入，保存会拒绝覆盖，可选择“操作 → 另存为”保存到新文件。创建和另存为也不覆盖已有文件，请使用新文件名。旧 v1 数据库只在内存副本中迁移，明确保存后才升级原文件。
+系统数据库只读。可从中选择 species 创建可编辑的 RTDB。打开已有 RTDB 后，切换 species 会保留当前详情页签，编辑保存会保留搜索和筛选。收藏、分组、已保存筛选留在当前 Mac 上。
 
-## 平衡模拟
+- **选取数据**。勾选 2 至 6 条记录点“对比”，查看模型、来源、适用范围和相同温压下的性质。比较 log K 前先核对形成反应、计量关系及参考态。“依赖关系”可追踪上下游记录和使用该记录的本机模拟。
+- **维护资料**。在“来源与参考文献 → 管理参考文献”中选择需要一起更正的引文。使用“批量编辑”追加文献、修改来源或增减标签。单条记录可从保留的历史版本恢复。
+- **合并数据库**。先打开准备更新的 RTDB，选择“操作 → 比较与合并数据库”。逐条核对计算定义冲突。替换整条记录时也会替换其文献及备注。预览依赖和影响范围，应用后保存到当前库。来源文件保持原样。
+- **保存与分享**。编辑 species 或完成拟合后，还需保存数据库才会写入磁盘。若文件在外部已被修改，可选择“另存为”。使用“操作 → 导出 → 分享数据库副本（RTDB）”可导出整库或指定 species 及必要依赖，默认排除拟合数据。请核对来源及授权范围。
+- **脚本**。参阅[独立 RTDB 读取器](docs/RTDB_PYTHON.md)与 [Python API 和命令行示例](docs/PYTHON_API.md)。桌面应用与脚本共用求解、物料传递和结果格式。
 
-数据库、模拟、结果是同级工作区。左侧保留带名称的窄导航栏，按需展开导航抽屉；顶部一行放置当前页面的名称与操作。模拟分为系统物种、初始物质、计算流程、活度模型四页。species 采用紧凑网格，复用元素周期表筛选；初始投料从已选体系中建立独立 composition，支持 mol、g、kg。未投入但选入体系的 species 仍可在反应中生成。新建模拟预选数据库中可唯一识别的水、H⁺、OH⁻，不自动填写初始投料；多个数据版本需明确选择，已有模拟保留原选择。默认按基础 species、络合物的顺序浏览，水、H⁺ 和 OH⁻ 优先；同化学式的多个版本相邻展示，悬停或键盘聚焦查看模型参数、单位和文献，并显示暂不可算记录的具体原因。
+### 历史与快捷键
 
-当前数据库中已不存在的 species 单独列出，可逐项或全部移除。清理同时处理 composition 投料、各处物料来源中的指定 species、水溶剂、离子尺寸和关联投料变化量，支持撤销；只移除失效的参数引用，保留计算步数、轮数和其他参数。
+模拟历史保存设置与代码，结果历史记录已打开的计算和 HTML 工作区。移除结果历史条目会保留原文件。载入 `.ersim.json` 会建立独立历史副本，继续编辑不会修改原设置文件。复算时需提供对应数据库。
 
-计算流程在同一页展示首轮与后续轮次，各自填写第一步和后续步的 T、P、Composition。直接输入数值或公式，例如 `250`、`T-50`、`Psat(T)`，无需先选择变化方式。用 `i = 3` 指定 4 步，用 `N = 2` 指定 3 轮；也可按 `P < 150` 等条件结束，各轮长度可以不同。满足结束条件的当前步仍计算。
-
-Composition 每项选择来源、相态或指定 species，再填写乘数。新 composition 的乘数表示份数，已有输出的乘数表示取用比例：`0.5` 表示半份或 50%。用量、温压均可按步或轮次变化；参数承接与物料传递分别设置。四处组成可以一次性复制后分别编辑，单点与多点沿用同一页面布局。
-
-预览显示横向路径与纵向轮次，箭头只表示实际物料传递并标明相态。短流程直接显示；长流程概括重复步骤、实际变化范围和局部条件，展开后显示所选位置附近的连续步骤。选中点显示实际条件与用量，可直接单独修改。长路径可输入确切坐标；已结束的位置不绘制虚假计算点。旧配置保留原含义，无法无损转换的复杂逐位置来源保留原编辑方式。
-
-压力公式 `Psat(T)` 使用本步温度，适用 0.01 ≤ T < 373.946 °C。它是纯水参考压力，不计算盐水或混合气泡点，也不会自动加入气相。温压、物料和其他指定条件可独立设置。更多语法、停止规则及兼容性说明见 [模拟说明](docs/SIMULATION.md)。
-
-Extended Debye–Hückel、Davies、HKF、PHREEQC 与理想水相，以及气相模型，都提供渲染后的方程、参数解释和对应引用；页末列出文献及外部链接。数据库标准态数据和活度模型分别选择、分别记录。
-
-运行前通过系统窗口选择保存位置，以模拟名称创建文件夹，结果逐点写入。同名结果已存在时，可明确选择“覆盖结果”或“另存为…”；另存只改变本次结果名称，不改模拟名称，不自动添加随机后缀。无法安全识别为计算结果的已有文件或目录不提供覆盖。取消不会启动计算。退出后可重新打开，异常中断后仍可查看已完成点的结果。保存与载入通用 `.ersim.json` 设置，旧版设置自动迁移。
-
-“查看结果”进入同级结果页；“打开已保存结果”读取整个计算文件夹，“保存位置”在 Finder 中定位该文件夹。图表可返回“结果首页”，通过“继续查看”恢复原视图。结果跟随应用语言和浅色/深色主题，两侧面板可折叠、调整宽度，也可专注图表。以 pH、系统性质或 species 数值为横轴时，默认使用散点，X/Y 来自同一采样点；可比较当前轮次或全部已载入轮次，也可按采样顺序分别连线。矿物的 molality 不适用，应查看已输出的平衡量 amount / mol、入口量或净变化量。提供多图、条件叠加、长按按钮连续浏览、参考点、书签、变化定位及 SVG/CSV/HTML 工作区导出；运行目录另存完整独立探索器。
-
-组成与物料传递示例、模型边界和文件说明见 [模拟使用说明](docs/SIMULATION.md)。
-
-## 模拟历史与保存
-
-模拟与结果的“历史”均位于工作区顶部左侧。“新建”保留当前模拟并开始新的一份；模拟历史可搜索、复制、切换及移到“最近删除”，最近删除可恢复、永久删除或一键清空。清空需确认数量，仅删除当时列出的模拟设置文件，计算结果文件保留。结果历史区分“计算结果”和“图表工作区”，记录已打开的计算目录及已保存、打开的 HTML 工作区，支持搜索和重新打开；移除记录不会删除结果文件。每份模拟独立保存参数、代码和最近结果引用；历史位于当前用户的应用数据目录 `Simulations/`，目录根路径由操作系统决定。模拟历史抽屉可在 Finder 中定位设置文件夹。另存 `.ersim.json` 用于备份和分享；历史不内嵌数据库，重算需要对应数据库。
-
-历史中的每份模拟使用独立文件编号，名称可修改；条目显示对应的 JSON 文件名，“显示文件”可定位实际文件。返回应用时会刷新外部文件变化。原文件若已在 Finder 中删除，当前编辑可保留为新模拟、放弃或继续编辑，自动保存不会重新创建被删文件。载入 `.ersim.json` 会建立独立历史副本，使用当前选定数据库；后续修改不写回原设置文件。结果目录被删除后，关联模拟仍可打开，失效的“查看结果”入口会清除。
-
-默认自动保存，也可关闭并使用“保存”或 ⌘S；未保存时切换模拟、数据库或退出，会选择保存、放弃或继续编辑。支持整个模拟的撤销、重做及恢复到上次保存；撤销记录仅在本次打开期间保留，输入框和代码编辑器保留自己的文本撤销。运行会保存本次计算快照。⇧⌘S 另存设置文件。
-
-模拟右上角可搜索并快速切换系统或自己的数据库，各库保留独立的模拟。“跨库选择物种”支持从多个系统数据库和 `.rtdb` 创建新的组合数据库，预览依赖及参数冲突。同参数记录合并补充文献、备注和来源；不同参数保留为可辨认的版本，不修改来源文件。结构检查不能代替对标准态、活度约定和参数来源相容性的科学判断。
-
-软件“设置”包含外观、启动行为、文件位置、默认数据库、保存方式及 Reaktoro 环境。模拟参数在对应步骤设置，图表与播放在结果页直接调整；不设重复的工作区偏好窗口。已有模拟、用户参数代码与结果工作区继续保留自身配置。
-
-新建物种的元素选择在完整周期表中完成，支持搜索、方向键、已选标签和一键清除；取消只放弃尚未应用的元素选择。表单取消与应用退出使用居中的未保存确认，继续编辑可保留内容。
+| 操作 | 快捷键 |
+| --- | --- |
+| 保存当前数据库、模拟或结果工作区 | ⌘S |
+| 另存模拟设置 | ⇧⌘S |
+| 在数据库页搜索 | ⌘F |
+| 按采样顺序移动、切换轮次 | ← →、↑ ↓ |
 
 ## 开发与测试
 
-Python/notebook 可以通过 `easyreaktoro_runtime.load_database(path)` 将完整可计算的 `.rtdb` 读取为普通 Reaktoro `Database`。这不是 `Reaktoro.Database.fromFile()` 原生支持的新文件格式，也不会自动选择活度模型。路径配置、版本要求、离子尺寸读取和求解器示例见 [RTDB Python 接口](docs/RTDB_PYTHON.md)。
-
-构建需要 Node.js 20+、npm、Rust 稳定工具链及 Xcode Command Line Tools。运行还需要独立安装的 Python；完整功能需要该 Python 能够导入 Reaktoro。本版数值与目录回归的基线为 Reaktoro 2.13.0 / Python 3.12。
+构建需要 Node.js 20+、npm、Rust 稳定工具链及 Xcode Command Line Tools。完整测试需要含 Reaktoro 和 NumPy 的 Python 环境。打包 Python 组件还需要 pip、setuptools 和 wheel。
 
 ```bash
-git clone https://github.com/haotian26/EasyReaktoro.git
+git clone --branch v0.25.1 https://github.com/haotian26/EasyReaktoro.git
 cd EasyReaktoro
 npm ci
-npm test -- --run
+npm test
 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml
-CARGO_PROFILE_RELEASE_STRIP=none npx tauri build --bundles app
-codesign --force --deep --sign - src-tauri/target/release/bundle/macos/EasyReaktoro.app
-codesign --verify --deep --strict src-tauri/target/release/bundle/macos/EasyReaktoro.app
+python -B -m unittest discover -s tests -v
+bash scripts/build-macos.sh
+python scripts/build-python.py
 bash scripts/package-macos.sh
 ```
 
-默认构建产物为 `src-tauri/target/release/bundle/macos/EasyReaktoro.app`；可用 `open src-tauri/target/release/bundle/macos/EasyReaktoro.app` 启动。打包脚本将版本一致的应用和 Applications 链接放入 `release/EasyReaktoro-v<version>.dmg`；`release/` 不进入 Git。图标资源与原生保存面板补丁均随源码提供；构建不下载或打包 Reaktoro 数据库。
+默认应用位于 `src-tauri/target/release/bundle/macos/EasyReaktoro.app`。打包脚本将版本一致的应用和 Applications 链接放入 DMG。两个 Python 包与 DMG 均输出到 `release/`。未安装 Reaktoro 时，可运行 `python3 -B -m unittest discover -s tests -p test_quality.py -v` 检查离线功能。
 
-Bridge 集成测试需要外部 Reaktoro：
-
-```bash
-EASYREAKTORO_PYTHON=/path/to/environment/bin/python /path/to/environment/bin/python -B -m unittest discover -s tests -v
-```
-
-不含 Reaktoro 的离线子集可运行 `python3 -B -m unittest discover -s tests -p test_quality.py -v`；需要 Reaktoro 的用例会跳过。完整测试中的目录数量和版本断言针对上述基线，不表示任意 Reaktoro 版本具有相同目录。
-
-参与开发前请阅读 [贡献指南](CONTRIBUTING.md)、[隐私说明](PRIVACY.md) 和 [安全说明](SECURITY.md)。
-
-## 数据与架构
-
-`.rtdb` 是带版本迁移的 SQLite 数据库，结构化保存数据库元数据、物种、组成、模型参数与范围、反应和依赖、活度参数、来源、参考文献、disabled drafts、验证和 audit。保存采用同目录临时文件原子替换；旧 schema 迁移失败时不改动原文件。
-
-Rust 使用所选外部 Python 启动持久 NDJSON Bridge。应用包只包含轻量 Python 源码 `bridge/easyreaktoro_runtime`，不包含 Python 解释器、Reaktoro 或数据库副本。
-
-打开与保存路径使用 Tauri 原生 Dialog。项目保留一份带 macOS `showsTagField=false` 小补丁的官方 `rfd 0.16.0` 源码，以确保 `.rtdb` 和 YAML 保存面板不显示无关的 Finder Tags，并让该行为可以在其他电脑上复现构建。
+RTDB 采用 SQLite，保存时以同目录临时文件原子替换。旧格式迁移先在内存中进行。Rust 通过本地 NDJSON 子进程与选定的 Python 通信。仓库保留带 macOS 保存面板补丁的 `rfd 0.16.0` 源码，详见[第三方说明](THIRD_PARTY_NOTICES.md)。
 
 ## 已知限制
 
-- 模拟支持平衡点、物料传递、指定 pH 与气体逸度目标；尚不包含动力学、流速/弥散、固溶体、指定 Eh 或中断续算。
-- 当前 Reaktoro 2.13.0 的部分 PHREEQC 基础物种未暴露原生模型参数；不能将其伪造为零 Gibbs 能模型。`phreeqc.dat` 的 Native YAML 导出因此不可用（依赖这些基础物种的记录也必须排除）。SUPCRT 原生导出和重新加载已测试通过。真实依赖环也可能阻止整库复制。
-- Interpolation 仅对能真实计算的记录采样，并在每个网格单元的中点由正式 Reaktoro 重新加载后检验。误差指标是各 SI 属性的 `abs(interpolated-source)/max(1,abs(source))`；这是有限采样检查，不是连续温压域的严格全局误差保证。不应在导出范围之外使用。
-- 从零创建目前开放三种已有完整参数定义和数值回归的模型：Modified Ryzhenko–Bryzgalin、Extended Maier–Kelley、Akinfiev–Diamond。water/OH、gas-reference 和未知模型仅可随已有来源记录保留，不能从界面伪造。
-- 通用读取器支持显式的 `converted-standard-state/v1` 数据记录，包括分段热容、MRB、AD、water/OH 和气相参考。它不执行数据库中的 Python，不自动把任意第三方文件夹转换为此格式。来源系数、反应及身份在通用编辑器中保护，名称、有效范围、文献、活度参数和备注可编辑；未知模型仍不能计算。
-- Reaktoro 2.13.0 的便捷 `EquilibriumSolver(system)` 路径可在含 Python 标准态回调的进程退出时触发缓存析构错误。Python 示例使用显式 `EquilibriumSpecs`，已测试重复读取、求解和正常退出；不修改或替换 Reaktoro。
-- 已通过 [GitHub Release](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.17.1) 发布 Apple Silicon macOS DMG 安装包。应用采用 ad-hoc 签名，尚未经过 Apple 公证；系统可能要求用户确认来源。安装包不包含 Python 或 Reaktoro。
+- 反应路径支持指定 pH 与气体逸度，Eh / pe 目标仅用于优势图。尚不支持动力学、流速与弥散、固溶体、中断续算、自动边界细化、activity 比值轴或水稳定界线。
+- 数据库标准态与活度模型分别选择。扩展 Debye–Hückel 模型需要离子尺寸及来源。使用者需核对模型适用范围、参数来源和形成反应。数值回归和守恒检查不能验证任意化学体系的预测。
+- Reaktoro 2.13.0 未公开部分 PHREEQC 基础 species 的原生参数，会限制 `phreeqc.dat` 的原生 YAML 导出。温压插值导出在网格中点检查误差，不能保证整个连续温压范围的精度。请勿外推。
+- 新建模型支持 Modified Ryzhenko–Bryzgalin、Extended Maier–Kelley 和 Akinfiev–Diamond。已有的其他记录可按其模型定义编辑。文件夹导入只读取可识别的转换记录或 YAML，不执行数据库中的 Python。原始 HCh/Unitherm 文件须先转换。
+- 含 Python 标准态回调时，Reaktoro 2.13.0 的 `EquilibriumSolver(system)` 路径可能在进程退出时出现缓存析构错误。示例使用显式 `EquilibriumSpecs`。
+- 未保存的数据库编辑没有崩溃恢复功能。请避免多个程序同时写同一数据库。结果逐点保存，中断后可查看已写入的完整点。
 
-- 模型数值回归不等于对任意物种、任意温压的科学验证。MRB/AD 仍需用户核对参数来源、适用范围与形成反应。Extended Debye–Hückel 使用数据库明确保存的 aᵢ，缺少参数时阻止计算；是否采用数据库默认尺寸及有理由但无文献的已记录尺寸，由活度模型页的选项控制；新模拟默认允许这两类记录。
-- 新复制的原生物种保存来源索引与参数 fingerprint；来源模型或 Reaktoro 版本改变时拒绝静默代用。旧文件若存在无法区分的同名原生记录，需要从当前运行时重新创建副本。
-- 文件夹导入仅识别已有的转换记录/YAML，不执行 Python；多个候选主文件不明确时拒绝导入。不支持原始 HCh/Unitherm 转换或所有第三方文件夹布局。
-- 数据库保存时可保留历史版本；尚未实现崩溃后的未保存草稿恢复或多人并发编辑。普通关闭和 Command-Q 有未保存保护。模拟结果另采用逐点持久记录，重新打开可恢复完整保存的点。
-
-详细检查范围和未验证项见 [测试报告](docs/TEST_REPORT.md)。
+[测试报告](docs/TEST_REPORT.md) · [贡献指南](CONTRIBUTING.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [MIT 许可证](LICENSE)

@@ -32,8 +32,11 @@ it('shows actual filtered input and explicit checked species instead of a native
 });
 it('keeps controls and focus in place when a single point becomes a path and multiple rounds',()=>{
  const c=base();c.loops!.inner={mode:'repeat',count:1};c.loops!.outer={mode:'repeat',count:1};render(<Harness initial={c}/>);
+ fireEvent.click(screen.getByRole('button',{name:'添加一步'}));
  openMaterials();const input=screen.getByLabelText('first 结束条件'),composer=screen.getByLabelText('first_start');input.focus();fireEvent.change(input,{target:{value:'i=99'}});
  expect(screen.getByLabelText('first 结束条件')).toBe(input);expect(document.activeElement).toBe(input);expect(screen.getByLabelText('first_start')).toBe(composer);expect(document.querySelector('.loop-plan-layout--single')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'增加一轮'}));
+ fireEvent.click(screen.getByRole('button',{name:'添加一步'}));
  fireEvent.change(screen.getByLabelText('later 结束条件'),{target:{value:'i=99'}});fireEvent.change(screen.getByLabelText('模拟结束条件'),{target:{value:'N=39'}});expect(compileSchedule(current()).counts.total).toBe(4000);
  fireEvent.change(input,{target:{value:'i=0'}});fireEvent.change(screen.getByLabelText('模拟结束条件'),{target:{value:'N=0'}});expect(screen.getByLabelText('first_start')).toBe(composer);expect(screen.getByText('当前只计算首轮')).toBeTruthy();
 });

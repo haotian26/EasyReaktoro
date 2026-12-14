@@ -36,3 +36,5 @@
 /* Module names stay readable in both languages without sideways navigation. */
 .sim-code-nav button{white-space:normal;align-items:flex-start;line-height:1.45;overflow-wrap:anywhere}
 .sim-code-nav button span{flex-shrink:0;padding-top:2px}
+
+.sim-cell-inactive{font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2px 6px;white-space:normal}.sim-code-cell.is-inactive header p{color:var(--muted)}.sim-cell-heading{flex-wrap:wrap}.sim-code-nav button .sim-code-nav-label{flex:1;min-width:0;flex-shrink:1;padding:0;font:inherit;opacity:1;overflow-wrap:normal;word-break:normal}.sim-code-nav button .sim-code-nav-label small{display:block;font-size:10px;white-space:nowrap;margin:3px 0 0;padding:0;color:var(--muted)}

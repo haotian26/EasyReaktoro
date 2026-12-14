@@ -22,6 +22,9 @@ export function userMessage(error:unknown):string{
   if(typeof value==='string'){try{value=JSON.parse(value);}catch{}}
   if(value && typeof value==='object' && value.error)value=value.error;
   const code=typeof value?.code==='string'?value.code:'';
+  if(code==='RTDB_REOPEN')return t('磁盘上的数据库已变化或被移走。请保留未保存的修改，重新打开数据库后再操作。','The database has changed or moved. Preserve unsaved edits and reopen it before continuing.');
+  if(code==='STALE_EXPORT')return t('导出内容已变化，请重新预览。','The selection changed. Review the export again.');
+  if(code==='PRIVATE_PATH')return t('可共享的字段中含有本机路径，请先移除。','Remove local paths from the shared fields first.');
   if(explanations[code])return translateDatabaseMessage(explanations[code]);
   let message=typeof value==='string'?value:String(value?.diagnostic || value?.message || '操作未完成，请重试。');
   if(/bridge (?:spawn|stdin|stdout|lock|unavailable)|invalid bridge response|python lock poisoned/i.test(message))return translateDatabaseMessage('与计算工具的连接已中断，请在设置中重新连接 Reaktoro。');

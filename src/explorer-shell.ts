@@ -16,6 +16,24 @@ let resultDefaults={x_direction:'asc',layout:'stack',playback_ms:600,inspector:'
 const originalInitialState=initialState;initialState=()=>({...originalInitialState(),xDirection:resultDefaults.x_direction,layout:resultDefaults.layout==='grid'?'two':'stack',speed:resultDefaults.playback_ms});
 let latestRevision=-1,datasetKey='',installingHost=false,externalMode=false,focusPanels=null,deferredLoad=null;
 let runKey='',savedReference=null,referenceWasVisible=false,bookmarkNavigation=0;
+let running=false;
+function hasRun(){return !!(embedded&&runKey&&!running&&!externalMode&&model&&state);}
+function syncRunActions(){
+ if(!state?.charts)return;
+ for(const id of ['add-measurements','compare-runs'])$(id).hidden=!hasRun()||!!model?.diagram;
+ $('export-element').hidden=!hasRun();
+}
+function postQuantity(type){
+ if(!hasRun())return;
+ const c=chart(),series=selectedSeries(c),selected=c[selectionKey(c)];
+ const s=series.find(v=>v.id===selected.at(-1))||series[0],p=model.points[activeId()];
+ stop();
+ const axis=model.byAxis.get(state.axis);
+ const xQuantity=!curveAxis()&&axis?{metric:axis.key,species:axis.species?.name,element:axis.element?.name}:undefined;
+ const quantities=series.map(y=>({metric:y.key,species:y.kind==='species'?y.name:undefined,element:y.kind==='element'?y.name:undefined}));
+ const rect=$(type==='measurements'?'add-measurements':'compare-runs').getBoundingClientRect();
+ notifyHost({type,runKey,quantities,xQuantity,xAxis:state.axis,needsX:!curveAxis(),x:rect.left,y:rect.bottom,chartId:c.id,metric:s?.key,species:s?.kind==='species'?s.name:undefined,element:s?.kind==='element'?s.name:undefined,pass:p?.pass??p?.cycle,step:p?.step??p?.step_index});
+}
 const savedBookmarks=new Set(),savedPointDetails=new Map();
 const pointIdentity=p=>p && p.run_index!==undefined?String(p.run_index):null;
 function rememberRunBookmarks(){
@@ -70,9 +88,10 @@ let homeVisible=true,homeViewport=null;
 let panels={library:true,inspector:window.innerWidth>=1180,libraryWidth:230,inspectorWidth:250,priority:'library'};
 const pendingDownloads=new Map();let downloadSerial=0,nativeResultFiles=[],workspaceSerial=0;
 function syncHome(){
- const show=homeVisible || !model;
+ const show=homeVisible || !model;document.body.dataset.resultsHome=String(show);
  const home=document.querySelector('.results-onboarding'),top=document.querySelector('.topbar'),workspace=document.querySelector('.workspace');
  if(home)home.hidden=!show;if(top)top.hidden=show;if(workspace)workspace.hidden=show;
+ for(const id of ['diagram-view','diagram-toggle']){const node=$(id);if(node){node.hidden=show;node.style.display=show?'none':'';}}
 }
 function showResultsHome(){endHeldNavigation();
  // Invalidate queued and decoding bookmark loads before the host can reply.
@@ -114,6 +133,10 @@ buildShell=()=>{
  originalBuildShell();
  if(embedded){
   $('language')?.remove();
+  $('add-measurements').onclick=()=>postQuantity('measurements');
+  $('compare-runs').onclick=()=>postQuantity('compare-runs');
+  $('export-element').onclick=()=>{const el=inspectedElement();if(el&&hasRun())notifyHost({type:'export-element',runKey,element:el.name});};
+  syncRunActions();
   const input=$('result-files'),choose=document.createElement('button');input.hidden=true;
   choose.type='button';choose.id='choose-result-files';choose.style.cssText='max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left';choose.textContent=nativeResultFiles.length?nativeResultFiles.map(file=>file.name).join(' · '):L('选择结果文件…','Choose result files…');choose.onclick=()=>notifyHost({type:'choose-result-files'});input.after(choose);
   document.querySelector('label[for="result-files"]').textContent=L('CSV / CSV.GZ / JSON / HTML，可多选配套表格','CSV / CSV.GZ / JSON / HTML; select related tables together');
@@ -121,11 +144,15 @@ buildShell=()=>{
  document.title=L('结果','Results');
  const top=document.querySelector('.topbar'),workspace=document.querySelector('.workspace');
  const make=(id,label,path)=>{const b=document.createElement('button');b.id=id;b.className='panel-toggle';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">'+path+'</svg><span>'+label+'</span>';return b;};
- const left=make('toggle-library',L('物种与指标','Species and metrics'),'<rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14"/>');
+ const left=make('toggle-library',L('选择指标','Choose quantities'),'<rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14"/>');
  const right=make('toggle-inspector',L('采样点面板','Point inspector'),'<rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14"/>');
  const focus=make('focus-charts',L('专注图表','Focus charts'),'<path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/>');
  left.onclick=()=>{focusPanels=null;panels.library=!panelLayout().library;panels.priority='library';syncPanels();};right.onclick=()=>{focusPanels=null;panels.inspector=!panelLayout().inspector;panels.priority='inspector';syncPanels();};
  focus.onclick=()=>{if(focusPanels){panels={...panels,...focusPanels};focusPanels=null;}else{focusPanels={library:panels.library,inspector:panels.inspector};panels.library=false;panels.inspector=false;}syncPanels();};
+ const showElement=document.createElement('button');showElement.type='button';showElement.id='show-element-details';showElement.className='small quiet';showElement.hidden=true;
+ showElement.textContent=L('元素分配','Element distribution');
+ showElement.onclick=()=>{if(!panelLayout().inspector)right.click();$('element-distribution').scrollIntoView({block:'nearest'});};
+ $('export-csv').before(showElement);
  const home=make('results-home',L('结果首页','Results home'),'<path d="m9 4-6 6 6 6M3 10h14"/>');home.setAttribute('aria-label',L('返回结果首页','Back to results home'));home.title=L('返回入口，保留当前数据和图表','Return to the start page, keeping data and figures');home.onclick=showResultsHome;
  top.prepend(home,left);top.append(focus,right);
  const theme=document.createElement('select');theme.id='theme-select';theme.setAttribute('aria-label',L('显示主题','Theme'));theme.innerHTML=option('system',L('跟随系统','System'))+option('light',L('浅色','Light'))+option('dark',L('深色','Dark'));theme.value=document.documentElement.dataset.theme || 'system';theme.onchange=()=>applyAppearance(theme.value);top.append(theme);
@@ -151,22 +178,31 @@ buildShell=()=>{
 };
 // An empty figure remains actionable even when the field panel was hidden.
 const originalRenderPlots=renderPlots;
+function syncElementAction(){
+ const button=$('show-element-details');
+ if(button)button.hidden=!model||!state||panelLayout().inspector||!(chart().selectedElements.length||model.byAxis.get(state.axis)?.element);
+}
 renderPlots=()=>{
  originalRenderPlots();
  if(!model)return;
+ syncElementAction();
  for(const empty of document.querySelectorAll('.figure .lanes .empty')){
   const id=empty.closest('.figure').dataset.figure;
   const actions=document.createElement('div');actions.className='empty-field-actions';
-  for(const [tab,label] of [['species',L('选择物种','Choose species')],['states',L('选择系统状态','Choose system state')]]){
+  for(const [tab,label] of [['species',L('选择物种','Choose species')],...(model.elements?.length?[['elements',L('选择元素','Choose elements')]]:[]),['states',L('选择性质','Choose properties')]]){
    const button=document.createElement('button');button.textContent=label;
-   button.disabled=tab==='species'?!model.species.length:!model.statuses.length;
+   button.disabled=tab==='species'?!model.species.length:tab==='states'&&!model.statuses.length;
    if(button.disabled)button.title=L('当前数据没有此类指标','This dataset has no numeric fields in this category');
-   button.onclick=e=>{e.stopPropagation();selectChart(id);chart().tab=tab;focusPanels=null;panels.library=true;renderLibrary();syncPanels();$('search').focus();};
+   button.onclick=e=>{e.stopPropagation();selectChart(id);chart().tab=tab;focusPanels=null;panels.library=true;panels.priority='library';renderLibrary();syncPanels();$('search').focus();};
    actions.append(button);
   }
   empty.append(actions);
  }
 };
+if(typeof selectChart==='function'){
+ const originalSelectChart=selectChart;
+ selectChart=id=>{originalSelectChart(id);syncElementAction();};
+}
 const originalInstall=install;
 install=payload=>{
  const oldPanels={...panels},keepHome=installingHost && !!model && homeVisible,keepView=installingHost&&!!model;
@@ -175,12 +211,13 @@ install=payload=>{
  const openControls=keepView?[...document.querySelectorAll('.playback-options[open]')].map(e=>e.className):[];
  if(!payload.view?.panels)panels={...panels,library:resultDefaults.library,inspector:resultDefaults.inspector==='show'||resultDefaults.inspector==='auto'&&window.innerWidth>=1180};
  if(payload.view?.panels){const p=payload.view.panels;if(['library','inspector'].includes(p.priority))panels.priority=p.priority;for(const side of ['library','inspector']){if(typeof p[side]==='boolean')panels[side]=p[side];if(Number.isFinite(p[side+'Width']))panels[side+'Width']=Math.max(165,Math.min(380,p[side+'Width']));}}
- try{originalInstall(payload);}catch(e){panels=oldPanels;throw e;}
+ const previousOverlays=overlays;
+ try{originalInstall(payload,installingHost);}catch(e){panels=oldPanels;overlays=previousOverlays;throw e;}
  homeVisible=keepHome;if(!keepHome)homeViewport=null;focusPanels=keepView?previousFocus:null;syncHome();syncPanels();
  if(viewport)restoreViewport(viewport);
  for(const name of openControls){const node=document.getElementsByClassName(name)[0];if(node)node.open=true;}
  if(editor){const field=$(editor.id);if(field&&!field.disabled){if(editor.id==='x-search'){field.value=editor.value;renderXAxisOptions();}field.focus({preventScroll:true});if(typeof field.setSelectionRange==='function'&&Number.isInteger(editor.start))field.setSelectionRange(editor.start,editor.end);}}
- if(!installingHost){externalMode=true;latestRevision++;notifyHost({type:'external-dataset',name:String(payload.name || '')});}
+ if(!installingHost){externalMode=true;syncRunActions();latestRevision++;notifyHost({type:'external-dataset',name:String(payload.name || '')});}
 };
 function requestWorkspaceSave(){if(!model || document.querySelector('dialog[open]'))return;if(embedded){$('workspace-filename').value=safeName(rawPayload?.name || 'Workspace for Reaktoro','html');saveWorkspace();}else showDialog('save-dialog');}
 // Native save is a single dialog and acknowledges cancellation/errors before showing success.
@@ -209,6 +246,14 @@ async function installNativeFiles(files,requestId){
 async function receiveHostMessage(event){
  if(!embedded || event.source!==parent || event.data?.channel!==hostChannel)return;
  const message=event.data;
+ if(message.type==='run-curves'){
+  if(hasRun()&&runKey===message.runKey)addRunCurves(message);
+  return;
+ }
+ if(message.type==='observations'){
+  if(hasRun()&&runKey===message.runKey)addObservations(message);
+  return;
+ }
  if(message.type==='appearance'){
   if(typeof message.language==='string'){
    const next=message.language.startsWith('en')?'en':'zh';
@@ -231,6 +276,7 @@ async function receiveHostMessage(event){
  latestRevision=message.revision;
  if(message.type==='cancel-load'){deferredLoad=null;return;}
  if(message.type==='clear'){
+  if(typeof overlays!=='undefined')overlays=[];
   workspaceSerial++;nativeResultFiles=[];externalMode=false;deferredLoad=null;homeVisible=true;homeViewport=null;stop();cancelPointer();model=null;state=null;rawPayload=null;datasetKey='';runKey='';savedBookmarks.clear();savedPointDetails.clear();savedReference=null;referenceWasVisible=false;slice=[];plotSpecs=[];hovering=null;buildShell();return;
  }
  try{
@@ -244,9 +290,11 @@ async function receiveHostMessage(event){
   const cursorKey=model&&runKey===nextRun&&datasetKey===message.datasetKey?pointIdentity(model.points[slice[state.index]]):null;
   if(model && runKey===nextRun)payload.view=preservedRunView(payload,datasetKey===message.datasetKey);
   else{savedBookmarks.clear();savedPointDetails.clear();savedReference=null;referenceWasVisible=false;}
-  installingHost=true;try{install(payload);}finally{installingHost=false;}
+  const prior=typeof overlays!=='undefined'?overlays:null;
+  if(prior&&runKey!==nextRun)overlays=[];
+  installingHost=true;try{install(payload);}catch(e){if(prior)overlays=prior;throw e;}finally{installingHost=false;}
   if(cursorKey!==null){const index=slice.findIndex(id=>pointIdentity(model.points[id])===cursorKey);if(index>=0){state.index=index;updatePoint();}}
-  runKey=nextRun;datasetKey=message.datasetKey;referenceWasVisible=state.reference!==null;
+  runKey=nextRun;running=message.running===true;syncRunActions();datasetKey=message.datasetKey;referenceWasVisible=state.reference!==null;
   if(message.focusRunIndex!==undefined){const index=model.points.findIndex(point=>pointIdentity(point)===String(message.focusRunIndex));if(index<0)throw new Error(L('保存的结果中未找到此书签点。','The bookmarked point is not present in the saved results.'));jumpTo(index);homeVisible=false;syncHome();}
   renderBookmarks();
   $('loading').classList.add('hide');notifyHost({type:'loaded',revision:message.revision,offscreenBookmarks:Math.max(0,savedBookmarks.size-state.bookmarks.length),offscreenReference:savedReference!==null && !referenceWasVisible});

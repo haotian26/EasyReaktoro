@@ -13,10 +13,10 @@ import {setLanguage} from './i18n';
 afterEach(()=>{cleanup();setLanguage('zh-CN');});
 const base=(positions=5,rounds=3):Config=>toStageConfig({...structuredClone(DEFAULT_CONFIG),schedule:{...defaultSchedule(),positions,rounds,stop:{first:`i = ${positions-1}`,later:`i = ${positions-1}`,rounds:`N = ${rounds-1}`}}});
 it.each([[1,1],[5,3]])('lists first-point overrides in a %s by %s flow and navigates to them', (positions,rounds)=>{
- setLanguage('en');const c=base(positions,rounds),select=vi.fn();c.schedule=setPointSetting(c.schedule!,{kind:'temperature'},0,0,{mode:'fixed',value:100});
- render(<SchedulePreview config={c} items={[]} selected={{inner:0,outer:0}} onSelect={select} onAdjust={()=>{}}/>);
+ setLanguage('en');const c=base(positions,rounds),select=vi.fn(),adjust=vi.fn();c.schedule=setPointSetting(c.schedule!,{kind:'temperature'},0,0,{mode:'fixed',value:100});
+ render(<SchedulePreview config={c} items={[]} selected={{inner:0,outer:0}} onSelect={select} onAdjust={adjust}/>);
  expect(screen.getByText('1 set of local conditions')).toBeTruthy();
- fireEvent.click(screen.getByRole('button',{name:/Round 1 · Position 1 Temperature: 100/}));expect(select).toHaveBeenCalledWith(0,0);
+ fireEvent.click(screen.getByRole('button',{name:/Round 1 · Position 1 Temperature: 100/}));expect(positions===1&&rounds===1?adjust:select).toHaveBeenCalledWith(0,0);
  if(positions>4)expect(screen.getByRole('button',{name:'Hide nearby steps'}).getAttribute('aria-expanded')).toBe('true');
  expect(compileSchedule(c).point(0,0).temperature_c).toBe(100);
 });
@@ -48,6 +48,7 @@ it('updates coverage after an end-condition edit and translates it without chang
  let current=c;
  function Harness(){const [config,setConfig]=useState(c);current=config;return <SimulationConditions config={config} patch={patch=>setConfig(old=>({...old,...patch}))} items={[]} disabled={false} onError={()=>{}}/>;}
  render(<Harness/>);expect(screen.getByText('Not applied in this run · condition retained')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Add step'}));
  fireEvent.change(screen.getByLabelText('later end condition'),{target:{value:'i = 2'}});
  expect(screen.getByText('Applies to 2 reaction points')).toBeTruthy();const before=JSON.stringify(current);
  act(()=>setLanguage('zh-CN'));expect(screen.getByText('作用于 2 个反应点')).toBeTruthy();expect(JSON.stringify(current)).toBe(before);

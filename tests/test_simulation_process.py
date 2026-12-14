@@ -149,6 +149,16 @@ class ProcessTests(unittest.TestCase):
             manager.close();self.assertEqual((root/'points.ndjson').read_bytes(),original)
             reopened=manager.open_run(root);self.assertEqual(reopened['completed'],1)
             payload=explorer_payload(root);self.assertEqual(len(payload['summary']['rows']),1);self.assertEqual(len(payload['species_tables'][0]['rows']),6)
+            self.assertEqual(payload['metadata']['element_basis']['version'],1)
+            self.assertIn('inlet_amount_mol',payload['species_tables'][0]['columns'])
+            import csv
+            target=root.parent/'Na.csv'
+            args={'action':'export_element','job_id':reopened['job_id'],'path':str(target),'element':'Na'}
+            self.assertEqual(manager.dispatch(None,args)['count'],1)
+            with target.open(encoding='utf-8-sig') as stream: values=list(csv.DictReader(stream))
+            self.assertAlmostEqual(float(values[0]['dissolved_mol']),.1)
+            with self.assertRaises(BridgeError): manager.dispatch(None,dict(args,element='Ta'))
+            with target.open(encoding='utf-8-sig') as stream: self.assertEqual(list(csv.DictReader(stream)),values)
             self.assertEqual(payload['key_columns'],['run_index']);self.assertEqual(payload['format'],'result-explorer-1');self.assertNotIn('run_index',payload['dimension_columns']);self.assertTrue(payload['metadata']['contains_all_planned_points']);manager.close()
 
     def test_preview_is_bounded_even_when_one_cycle_exceeds_the_row_limit(self):
@@ -185,8 +195,11 @@ class ProcessTests(unittest.TestCase):
                 for invalid in (-1,True,'4',999):
                     with self.subTest(invalid=invalid),self.assertRaises(BridgeError):manager.locate_point(job_id,invalid)
                 sparse=[{'summary':{'pass':1,'run_index':10}},{'summary':{'pass':3,'run_index':42}},{'summary':{'pass':3,'run_index':87}}]
-                with patch.object(manager,'records',return_value=iter(sparse)):
-                    self.assertEqual(manager.locate_point(job_id,87),{'cycle':3,'page':2,'run_index':87})
+                with tempfile.TemporaryDirectory() as sparse_directory:
+                    sparse_root=Path(sparse_directory)
+                    (sparse_root/'points.ndjson').write_text(''.join(json.dumps(row)+'\n' for row in sparse))
+                    with patch.dict(manager.job(job_id), {'root': sparse_root}):
+                        self.assertEqual(manager.locate_point(job_id,87),{'cycle':3,'page':2,'run_index':87})
             self.assertEqual((root/'points.ndjson').read_bytes(),before)
 
     def test_running_preview_reports_new_rounds_in_every_response_without_losing_selected_round(self):
@@ -198,11 +211,13 @@ class ProcessTests(unittest.TestCase):
             self.assertEqual(manager.status(job_id)['status'],'completed')
             complete=list(records(root))
             with patch('bridge.easyreaktoro_runtime.simulation_jobs.PREVIEW_SPECIES_ROWS',7):
-                # Expose the committed prefix, then the later completed round,
-                # without modifying the durable results used for payload loading.
-                with patch('bridge.easyreaktoro_runtime.simulation_jobs.records',return_value=iter(complete[:3])) as stream:
-                    first=manager.explorer(job_id,1,1)
-                    self.assertEqual(first['cycles'],[1]);self.assertEqual(stream.call_count,1)
+                # Expose the committed prefix, then append the later round to
+                # exercise index refresh against actual durable result bytes.
+                (root/'points.ndjson').write_text(''.join(json.dumps(row)+'\n' for row in complete[:3]))
+                first=manager.explorer(job_id,1,1)
+                self.assertEqual(first['cycles'],[1])
+                with (root/'points.ndjson').open('a') as stream:
+                    stream.write(''.join(json.dumps(row)+'\n' for row in complete[3:]))
                 for reply in (manager.explorer(job_id),manager.explorer(job_id,1),manager.explorer(job_id,1,1)):
                     self.assertEqual(reply['cycles'],[1,2])
                 refreshed=manager.explorer(job_id,1,1)

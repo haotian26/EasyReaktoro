@@ -79,7 +79,10 @@ def main(root):
         atomic_json(root/'metadata.json', metadata)
         progress(stage='finalizing', message='正在保存独立结果探索器')
         write_explorer(root)
-        progress(status='completed', stage='complete', message='计算完成，结果已保存', finished_at=time.time())
+        failures = metadata.get('failed_points', 0)
+        progress(status='failed' if failures == committed else 'completed', stage='complete',
+                 message=f'网格计算结束，{failures} 个点失败' if failures else '计算完成，结果已保存',
+                 warnings=metadata.get('warnings', []), finished_at=time.time())
     except Exception as exc:
         from .errors import BridgeError
         diagnostic = exc.response()['error']['diagnostic'] if isinstance(exc, BridgeError) else str(exc)
@@ -93,9 +96,19 @@ def main(root):
         simulation = simulation or namespace.get('simulation')
         from .simulation_loops import LoopPlan
         saved_config = getattr(simulation, 'original_config', snapshot['config'])
-        loop_metadata = {'loop_axes': LoopPlan(saved_config).metadata(), 'field_info': LoopPlan(saved_config).field_info()} if saved_config.get('schedule') or saved_config.get('loops') else {}
+        is_diagram = saved_config.get('calculation_type') == 'predominance'
+        loop_metadata = {'loop_axes': LoopPlan(saved_config).metadata(), 'field_info': LoopPlan(saved_config).field_info()} if not is_diagram and (saved_config.get('schedule') or saved_config.get('loops')) else {}
+        if is_diagram:
+            from .simulation_diagram import metadata
+            loop_metadata['diagram'] = metadata(saved_config, snapshot['records'])
         from .simulation_constraints import field_info
-        loop_metadata['field_info'] = {**loop_metadata.get('field_info', {}), **field_info(saved_config)}
+        loop_metadata['field_info'] = {**loop_metadata.get('field_info', {}), **({} if is_diagram else field_info(saved_config))}
+        if completed and simulation is not None:
+            from .elements import build_element_basis
+            try:
+                loop_metadata["element_basis"] = build_element_basis(simulation)
+            except Exception as basis_error:
+                print(f"Element basis unavailable: {basis_error}", file=sys.stderr, flush=True)
         atomic_json(root/'metadata.json', {**loop_metadata, 'config': saved_config, 'database': snapshot['source'],
             'ion_size_audit': getattr(simulation, 'audit', []), 'process_balance': committed_balance,
             'warnings': sorted(getattr(simulation, 'warnings', [])), 'partial_results': True,

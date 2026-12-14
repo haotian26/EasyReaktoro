@@ -213,3 +213,9 @@ registerMessagePatterns([
  [/^数据库审核环境为 Reaktoro (.+)，当前为 (.+)；请先完成兼容审核$/,(recorded,current)=>`The database was validated with Reaktoro ${recorded}; the current version is ${current}. Check compatibility before continuing.`],
  [/^(.+): 记录环境为 (.+)，当前为 (.+)$/,(name,recorded,current)=>`${name}: recorded version ${recorded}; current version ${current}.`],
 ]);
+
+registerMessagePatterns([
+ [/^网格 (\d+)\/(\d+) × (\d+)\/(\d+)$/,(y,ny,x,nx)=>`Grid ${y}/${ny} × ${x}/${nx}`],
+ [/^(\d+) 个网格点失败。$/,n=>`${n} grid nodes failed.`],
+ [/^网格计算结束，(\d+) 个点失败$/,n=>`Grid finished; ${n} nodes failed`],
+]);

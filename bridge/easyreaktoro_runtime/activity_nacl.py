@@ -28,8 +28,6 @@ THETA_K = 228.0
 
 PSI_BAR = 2600.0
 
-WATER_MOLAR_MASS_KG_PER_MOL = 0.0180153
-
 NACL_B_GAMMA_EOS = {
     "nu": 2.0,
     "a1": 0.030056,
@@ -161,6 +159,7 @@ class NaClActivity:
         self.charges = list(charges)
         self.sizes = list(sizes)
         self.water_index = self.names.index(water)
+        self.water_mass = None
         self.cache = {}
         self.active_key = None
 
@@ -172,9 +171,15 @@ class NaClActivity:
         return self.cache[key]
 
     def generator(self, phase_species):
-        actual = [str(x.name()) for x in phase_species]
+        species = list(phase_species)
+        actual = [str(x.name()) for x in species]
         if actual != self.names:
             raise ValueError("活度模型物种顺序与水相不一致")
+        # Use the same solvent mass in activities, reported molalities and the
+        # process ledger, including for databases with different atomic weights.
+        self.water_mass = float(species[self.water_index].molarMass())
+        if not math.isfinite(self.water_mass) or self.water_mass <= 0:
+            raise ValueError("Invalid solvent molar mass")
         return rkt.ActivityModel(self.evaluate)
 
     def evaluate(self, args):
@@ -187,7 +192,7 @@ class NaClActivity:
         xw = x[wi]
         if float(xw) <= 0:
             raise ValueError("水相水摩尔分数必须为正")
-        molalities = [xw * 0.0 if i == wi else x[i] / (xw * WATER_MOLAR_MASS_KG_PER_MOL)
+        molalities = [xw * 0.0 if i == wi else x[i] / (xw * self.water_mass)
                       for i in range(len(self.names))]
         total, ionic = xw * 0.0, xw * 0.0
         for i, z in enumerate(self.charges):
@@ -196,7 +201,7 @@ class NaClActivity:
                 if z:
                     ionic += 0.5 * molalities[i] * z * z
         sqrt_i, ln_xw = ionic.sqrt(), xw.log()
-        alpha = stable_alpha(WATER_MOLAR_MASS_KG_PER_MOL * total)
+        alpha = stable_alpha(self.water_mass * total)
         osmotic = xw * 0.0
         props = rkt.ActivityProps.create(len(self.names))
         for i, z in enumerate(self.charges):
@@ -213,7 +218,7 @@ class NaClActivity:
                 osmotic += molality * psi
             props.ln_g[i] = ln_gamma
             props.ln_a[i] = ln_gamma + molality.log()
-        ln_aw = LN10 * WATER_MOLAR_MASS_KG_PER_MOL * osmotic
+        ln_aw = LN10 * self.water_mass * osmotic
         props.ln_a[wi] = ln_aw
         props.ln_g[wi] = ln_aw - ln_xw
         return props

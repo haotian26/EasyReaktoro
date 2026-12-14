@@ -29,12 +29,13 @@ it('locates a later stage at the first round that actually reaches it',()=>{
  expect(plan.lengths).toEqual([1,1,2]);expect(firstStagePoint('later_following',plan.counts,plan.lengths)).toEqual([1,2]);
  c.reaction_stages!.later_following[0].material_id='missing';expect(scheduleDiagnostic(c)?.location).toMatchObject({inner:1,outer:2});
 });
-it('marks unused compositions as retained and previews a later stage at its actual first point',()=>{
+it('hides dormant steps without changing their compositions and previews a later stage at its actual first point',()=>{
  const c=config();c.schedule!.stop={first:'i = 0',later:'i = N - 1',rounds:'N = 2'};
  c.schedule!.parameters.push({id:'dose',target:{kind:'material_amount',material_id:'used',species:'water'},value:{mode:'expression',expression:'N + 1'}});
  render(<SimulationConditions config={c} items={[water]} patch={vi.fn()} disabled={false} onError={vi.fn()}/>);
- const unused=within(screen.getByRole('region',{name:'first_following'})),later=within(screen.getByRole('region',{name:'later_following'}));
- expect(unused.getByText('本次不经过此阶段，设置保留。')).toBeTruthy();expect(unused.queryByText(/实际加入/)).toBeNull();
+ const later=within(screen.getByRole('region',{name:'later_following'}));
+ expect(screen.queryByRole('region',{name:'first_following'})).toBeNull();
+ expect(c.reaction_stages!.first_following).toHaveLength(1);
  expect(later.getByText('实际加入：water 3 kg')).toBeTruthy();
 });
 

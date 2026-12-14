@@ -10,6 +10,8 @@ import {simulationError} from './simulation-api';
 export function useSimulationHistory(summary:DatabaseSummary|null,ready:boolean,setConfig:(c:Config)=>void,defaults:()=>Config,onError:(s:string)=>void,onDatabase?:(db:HistoryDatabase)=>void){
  const [document,setDocument]=useState<SimulationDocument|null>(null),[entries,setEntries]=useState<HistoryEntry[]>([]),[directory,setDirectory]=useState(''),[loading,setLoading]=useState(false);
  const current=useRef(document),previous=useRef(''),request=useRef(0),fingerprints=useRef(new Map<string,string>());
+ // The first new database already gets a blank model during hydration.
+ const initialCreation=useRef<string>();
  const context=useRef('');
  const db=summary?historyDatabase(summary):null,dbKey=db?databaseKey(db)||'':'';
  context.current=dbKey;
@@ -22,7 +24,7 @@ export function useSimulationHistory(summary:DatabaseSummary|null,ready:boolean,
   current.current=next;setDocument(next);setConfig(next.config);previous.current=databaseKey(next.database)||'';
   fingerprints.current.set(next.id,JSON.stringify(encodeDraft([next.config,next.code_editor,next.last_result])));
  };
- const entry=(doc:SimulationDocument):HistoryEntry=>({id:doc.id,name:doc.config.name,database:doc.database,updated_at:doc.updated_at,species_count:doc.config.species.length,point_count:loopCounts(doc.config).inner,last_result:doc.last_result});
+ const entry=(doc:SimulationDocument):HistoryEntry=>({id:doc.id,name:doc.config.name,project:doc.config.project,database:doc.database,updated_at:doc.updated_at,species_count:doc.config.species.length,calculation_type:doc.config.calculation_type,point_count:doc.config.calculation_type==='predominance'?(doc.config.diagram?.x.count||0)*(doc.config.diagram?.y.count||0):loopCounts(doc.config).inner,last_result:doc.last_result});
  const create=async(config:Config,editor?:EditorDraft)=>{
   if(!db)throw new Error(tr("请先选择数据库。", "Choose a database first."));
   const next:SimulationDocument={version:1,id:newId(),database:db,config,code_editor:editor,updated_at:new Date().toISOString()};
@@ -33,16 +35,19 @@ export function useSimulationHistory(summary:DatabaseSummary|null,ready:boolean,
   let cancelled=false;const token=++request.current;setLoading(true);
   (async()=>{
    const all=await refresh(),savedId=localStorage.getItem(activeHistoryKey(dbKey)),matches=all.filter(e=>databaseKey(e.database)===dbKey);
-   const found=matches.find(e=>e.id===savedId)||matches[0];let next:SimulationDocument;
+   const found=matches.find(e=>e.id===savedId)||matches[0];let next:SimulationDocument,fresh=false;
    if(found)next=await historyRead(found.id);
    else{
     const legacy='easyreaktoro.simulation.v2:'+dbKey,raw=localStorage.getItem(legacy)||localStorage.getItem('easyreaktoro.simulation.v1:'+dbKey);
     const config=raw?readConfig(JSON.parse(raw),{allowDraft:true}):defaults();let editor:EditorDraft|undefined;
-    const code=localStorage.getItem(legacy+':code');if(code)editor=JSON.parse(code);
+    const code=localStorage.getItem(legacy+':code');if(code)editor=JSON.parse(code);fresh=!raw&&!code;
     next={version:1,id:newId(),database:db!,config,code_editor:editor,updated_at:new Date().toISOString()};
     decodeDocument(encodeDraft(next));if(cancelled||token!==request.current)return;await historyWrite(next);setEntries(old=>[entry(next),...old]);
    }
-   if(!cancelled&&token===request.current)activate(next);
+   if(!cancelled&&token===request.current){
+    initialCreation.current=!found&&fresh?next.id:undefined;
+    activate(next);
+   }
   })().catch(e=>{if(!cancelled)onError(tr("模拟未载入：", "Simulation not loaded: ")+simulationError(e));}).finally(()=>{if(!cancelled)setLoading(false);});
   return()=>{cancelled=true;};
  },[dbKey,ready]);
@@ -61,5 +66,5 @@ export function useSimulationHistory(summary:DatabaseSummary|null,ready:boolean,
  const move=async(id:string,action:'trash'|'restore'|'delete')=>{await historyMove(id,action);fingerprints.current.delete(id);if(action==='trash'||action==='delete'){localStorage.removeItem(historyKey(id)+':code');}await refresh();};
  const isSaved=(config:Config,editor?:EditorDraft)=>!!current.current&&fingerprints.current.get(current.current.id)===JSON.stringify(encodeDraft([config,editor,current.current.last_result]));
  const checkpoint=()=>current.current?structuredClone(current.current):null;
- return {missing:!!document&&!loading&&databaseKey(document.database)===dbKey&&!entries.some(entry=>entry.id===document.id),isSaved,checkpoint,move,document,entries,directory,loading,ready:!!document&&databaseKey(document.database)===dbKey&&ready&&!loading,key:document?historyKey(document.id):'',create,open,persist,refresh};
+ return {initialCreation,missing:!!document&&!loading&&databaseKey(document.database)===dbKey&&!entries.some(entry=>entry.id===document.id),isSaved,checkpoint,move,document,entries,directory,loading,ready:!!document&&databaseKey(document.database)===dbKey&&ready&&!loading,key:document?historyKey(document.id):'',create,open,persist,refresh};
 }

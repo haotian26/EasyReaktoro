@@ -1,0 +1,150 @@
+.home-start .start-content {
+  width:min(100%, 930px);
+  margin:clamp(0px, 5vh - 32px, 38px) auto;
+}
+.home-start .start-heading,
+.home-start .start-section,
+.home-start .start-simulation,
+.home-start .start-new,
+.home-start .start-links button,
+.home-start .text-button,
+.home-start .start-recents button {
+  display:flex;
+  align-items:center;
+}
+.home-start .start-heading,.home-start .start-section {
+  justify-content:space-between;
+  gap:12px;
+}
+.home-start .start-links button,.home-start .start-recents button,.home-start .start-resume {
+  border:none;
+  border-radius:0;
+  appearance:none;
+  box-shadow:none;
+}
+.home-start .start-heading {margin:0 0 28px}
+.home-start .start-heading h1 {
+  font-size:26px;
+  font-weight:660;
+  letter-spacing:-.025em;
+  margin:0;
+}
+.home-start .start-heading .home-runtime {font-size:12px;margin:0}
+.home-start .start-section {margin:0 0 10px}
+.home-start .start-section h2 {font-size:14px;font-weight:600;margin:0}
+.home-start .text-button {gap:6px;padding:5px 0}
+.home-start .text-button:hover {text-decoration:underline}
+.home-start .start-work {margin-bottom:30px}
+.home-start .start-simulation,.home-start .start-recents,.home-start .start-links {
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--surface);
+  overflow:hidden;
+}
+.home-start .start-simulation {gap:0;border-radius:10px 10px 0 0}
+.home-start .start-resume {
+  display:grid;
+  flex:1;
+  min-width:0;
+  grid-template-columns:28px minmax(0,1fr) 18px;
+  gap:15px;
+  padding:20px;
+  align-items:center;
+  color:var(--accent);
+  text-align:left;
+  background:transparent;
+}
+.home-start .start-resume>span {
+  display:grid;
+  min-width:0;
+  gap:5px;
+}
+.home-start .start-resume strong {
+  color:var(--text);
+  font-size:19px;
+  font-weight:630;
+}
+.home-start .start-resume small:first-child {color:var(--accent);font-weight:550}
+.home-start :is(.start-simulation,.start-recents) small {color:var(--muted);font-size:12px}
+.home-start :is(.start-simulation,.start-recents) :is(small,strong) {
+  white-space:nowrap;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.home-start .start-new {
+  min-width:0;
+  flex:1;
+  padding:20px;
+  gap:14px;
+}
+.home-start .start-new button {white-space:nowrap;flex:none;font-size:13px}
+.home-start .start-resume+.start-new {
+  flex:none;
+  width:40%;
+  flex-direction:column;
+  padding:0 16px;
+  justify-content:center;
+  border-left:1px solid var(--line);
+  gap:9px;
+}
+.home-start .start-new small {max-width:100%}
+.home-start .start-new .unsaved-note {color:var(--text);flex:none;font-weight:550}
+.home-start .start-new .unsaved-note::before,
+.database-commandbar .db-save-state[data-dirty=true]::before {
+  content:"";
+  display:inline-block;
+  width:7px;
+  height:7px;
+  margin-right:6px;
+  vertical-align:middle;
+  background:var(--amber);
+  border-radius:50%;
+}
+.home-start .start-resume+.start-new:has(.unsaved-note) {gap:5px;padding-block:8px}
+.home-start .start-links {
+  display:grid;
+  grid-template-columns:3fr 2fr;
+  border-top:0;
+  border-radius:0 0 10px 10px;
+}
+.home-start .start-links button,.home-start .start-recents button {
+  min-width:0;
+  gap:12px;
+  padding:14px 20px;
+  background:transparent;
+  font-size:13px;
+  color:var(--text);
+  text-align:left;
+}
+.home-start .start-links button+button {border-left:1px solid var(--line)}
+.home-start .start-links svg,.home-start .start-recents svg {color:var(--muted);flex:none}
+.home-start .start-links svg:last-child {margin-left:auto}
+.home-start .start-recents button {width:100%;gap:14px}
+.home-start .start-recents button+button {border-top:1px solid var(--line)}
+.home-start .start-recents strong {width:clamp(180px,32%,320px);flex:none;font-weight:550}
+.home-start .start-recents small {flex:1;text-align:left}
+.home-start .start-recents span {font-size:12px;color:var(--accent)}
+.home-start .start-resume:hover,
+.home-start .start-links button:hover,
+.home-start .start-recents button:hover {background:var(--accent-soft)}
+.home-start :is(.start-links,.start-recents,.start-simulation) button:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:-2px;
+}
+.app-commandbar .database-commandbar .db-default {
+  background:var(--accent-soft);
+  color:var(--accent);
+  border-radius:5px;
+  font-size:12px;
+  font-weight:550;
+  padding:3px 6px;
+  white-space:nowrap;
+}
+.app-commandbar .database-commandbar .workspace-actions {flex-shrink:0}
+.app-commandbar .database-commandbar .workspace-actions :is(.primary,.secondary) {white-space:nowrap}
+.editor-actions .edit-context {min-width:0;line-height:1.5;overflow-wrap:anywhere}
+.edit-context strong {display:block;color:var(--text);font-weight:550}
+.edit-context .edit-usage {display:block;color:var(--accent);font-size:12px}
+.project-extra label {margin-top:10px}
+.project-extra summary {color:var(--accent);font-size:13px}

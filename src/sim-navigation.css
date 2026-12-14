@@ -1,0 +1,101 @@
+/* Calculation type and editing mode are independent of the three input steps. */
+.simulation-page .sim-mode-bar {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  flex:none;
+  gap:8px;
+  padding:7px 16px 0;
+  background:var(--surface);
+}
+.sim-mode-bar .sim-calculation-kind,
+.sim-mode-bar .sim-editor-switch {
+  display:flex;
+  flex-wrap:wrap;
+  gap:2px;
+  padding:3px;
+  margin:0;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--surface-soft);
+}
+.sim-mode-bar .sim-calculation-kind button,
+.sim-mode-bar .sim-editor-switch button,
+.sim-mode-bar .sim-view-results {
+  font:inherit;
+  font-weight:500;
+  line-height:1.5;
+  border:none;
+  padding:4px 10px;
+  border-radius:5px;
+  margin:0;
+}
+.sim-mode-bar .sim-calculation-kind button[aria-pressed=true],
+.sim-mode-bar .sim-editor-switch button[aria-pressed=true] {
+  background:var(--surface);
+  color:var(--accent);
+  box-shadow:0 1px 3px #0001;
+}
+.sim-mode-bar[data-editor=code] {padding-bottom:7px;border-bottom:1px solid var(--line)}
+.simulation-page .sim-stepbar .sim-tabs {
+  min-height:42px;
+  height:auto;
+  padding:0 16px;
+  gap:0 clamp(12px,2vw,26px);
+  flex-wrap:wrap;
+}
+.simulation-page .sim-stepbar .sim-tabs>button {min-height:38px}
+.sim-tabs .sim-model-link {
+  margin-left:auto;
+  max-width:100%;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  padding-block:6px;
+}
+.sim-tabs .sim-model-link .sim-model-name {font-size:inherit;opacity:1}
+.sim-tabs .sim-model-link strong {color:var(--text);font-weight:550;overflow-wrap:anywhere}
+.sim-tabs .sim-model-link:hover,
+.sim-tabs .sim-model-link:hover strong,
+.sim-tabs .sim-model-link[aria-selected=true] strong {color:var(--accent)}
+.sim-tabs .sim-model-link .sim-step-pending {width:6px;height:6px;margin:0}
+.sim-setup-review .sim-review-bar {
+  padding:6px 16px;
+  gap:6px 16px;
+  min-height:42px;
+  font-size:12px;
+  flex-wrap:wrap;
+}
+.sim-setup-review .sim-review-bar button,
+.sim-setup-review .sim-review-bar>.sim-setup-note:last-child {font-size:inherit}
+.sim-review-bar .sim-setup-note,
+.sim-review-bar .sim-next-issue {min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.sim-review-bar .sim-next-issue {text-align:start}
+.sim-review-bar .secondary {margin-left:auto}
+.sim-setup-review .sim-review-grid {
+  padding:10px 16px;
+  gap:8px 16px;
+  max-height:30vh;
+  overflow-y:auto;
+  background:var(--surface-soft);
+  border-bottom:1px solid var(--line);
+}
+.sim-setup-review .sim-review-grid>button {
+  border:none;
+  border-radius:4px;
+  background:transparent;
+  padding:6px;
+  overflow-wrap:anywhere;
+  line-height:1.45;
+}
+.sim-setup-review .sim-review-grid>button:hover {background:var(--accent-soft)}
+.sim-setup-review .sim-review-grid span,.sim-setup-review .sim-review-grid small {font-size:12px}
+.sim-activity-page .sim-model-options {min-width:0}
+@media (max-width:1020px) {
+  .sim-setup-review .sim-review-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sim-mode-bar .sim-calculation-kind button,.sim-mode-bar .sim-editor-switch button {padding-inline:8px}
+  .simulation-page .sim-stepbar .sim-tabs {gap:0 12px}
+}
+@media (max-width:780px) {
+  .sim-activity-page .sim-activity-columns {grid-template-columns:minmax(0,1fr)}
+  .sim-activity-page .sim-model-options {position:static}
+}

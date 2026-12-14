@@ -27,3 +27,12 @@ class SpeciesSearchTests(unittest.TestCase):
         c = record('Na+', 'Na+', composition={'Na': 1})
         self.assertEqual(search_records([a,b,c], {'query': 'halite HKF', 'state': 'Aqueous', 'elements': ['Na','Cl'], 'model': 'HKF'}), [a])
         self.assertEqual(search_records([a,b,c], {'query': 'Na', 'elements': ['Na','Cl'], 'model': 'HollandPowell'}), [b])
+
+    def test_search_crosses_model_labels_and_bibliography_without_leaking_internal_fields(self):
+        row=record("Example", "HF")
+        row.update(model={"type":"converted-standard-state","kind":"mrb","native_type":"Published series"},
+                   references=[{"raw":"Researcher (2025)","doi":"10.0000/example"}],
+                   tags=["fluoride"], provenance={"source":"study","private_id":"secret"})
+        for query in ["MRB 2025", "Researcher fluoride", "10.0000/example", "study"]:
+            self.assertEqual(search_records([row],{"query":query}), [row])
+        self.assertEqual(search_records([row],{"query":"secret"}), [])

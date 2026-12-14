@@ -3,7 +3,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {Config,DatabaseSummary,readConfig} from './simulation-types';
 import {EditorDraft,isCodeDocument} from './use-simulation-code';
 export type HistoryDatabase={kind:'rtdb'|'official';path?:string;group?:string;name:string};
-export type HistoryEntry={id:string;name:string;database:HistoryDatabase;updated_at:string;species_count:number;point_count:number;last_result?:string};
+export type HistoryEntry={id:string;name:string;project?:Config["project"];database:HistoryDatabase;updated_at:string;species_count:number;point_count:number;calculation_type?:'reaction'|'predominance';last_result?:string};
 export type SimulationDocument={version:1;id:string;database:HistoryDatabase;config:Config;code_editor?:EditorDraft;updated_at:string;last_result?:string};
 export type HistoryList={entries:HistoryEntry[];directory:string;unreadable:number};
 export const historyDatabase=(summary:DatabaseSummary):HistoryDatabase=>({kind:summary.kind==='official'?'official':'rtdb',path:summary.path,group:summary.group,name:summary.embedded_name||summary.path?.split('/').pop()?.replace(/\.rtdb$/i,'')||t('数据库',"Database")});

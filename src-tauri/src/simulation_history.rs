@@ -14,6 +14,22 @@ fn file(root:&Path,id:&str)->Result<PathBuf,String>{
 fn validate(value:&Value)->Result<(),String>{
  if value["version"]!=1||!value["id"].is_string()||!value["database"].is_object()||!value["config"].is_object()||!value["updated_at"].is_string(){return Err("模拟记录不完整，原记录已保留。".into());}Ok(())
 }
+// Derive project identity from the saved run, never from the currently selected
+// simulation. The result index retains locations only; no notes are copied there.
+fn saved_result_project(entry: &Value) -> Option<Value> {
+    if entry["kind"] == "workspace" { return None; }
+    let path = Path::new(entry["path"].as_str()?).join("metadata.json");
+    let info = fs::symlink_metadata(&path).ok()?;
+    if !info.is_file() || info.len() > 16 * 1024 * 1024 { return None; }
+    let metadata: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    let project = &metadata["config"]["project"];
+    let (id, name) = (project["id"].as_str()?, project["name"].as_str()?);
+    if [id, name].iter().any(|s| s.trim().is_empty() || s.contains('\0'))
+        || id.encode_utf16().count() > 96 || name.encode_utf16().count() > 100 {
+        return None;
+    }
+    Some(json!({"id":id, "name":name}))
+}
 // Only location metadata is stored here; result files are never moved or removed.
 fn result_request(root:&Path,payload:&Value)->Result<Value,String>{
  let _lock=WRITES.lock().map_err(|_|"结果历史正在保存，请稍后重试。")?;
@@ -58,9 +74,17 @@ fn result_request(root:&Path,payload:&Value)->Result<Value,String>{
   let temporary=path.with_extension("json.tmp");let mut output=fs::File::create(&temporary).map_err(|e|e.to_string())?;
   output.write_all(&bytes).and_then(|_|output.sync_all()).map_err(|e|e.to_string())?;fs::rename(temporary,&path).map_err(|e|e.to_string())?;
  }
+ // Reading the saved project is a history-panel operation. In particular, do
+ // not reopen metadata for every entry on each solver progress notification.
+ if payload["include_projects"] == true {
+  for entry in &mut entries {
+   if let Some(project) = saved_result_project(entry) { entry["project"] = project; }
+  }
+ }
  Ok(json!({"success":true,"entries":entries}))
 }
 fn inner_count(config:&Value)->usize{
+ if config["calculation_type"]=="predominance"{let x=config["diagram"]["x"]["count"].as_u64().filter(|n|*n>=2&&*n<=201).unwrap_or(0);let y=config["diagram"]["y"]["count"].as_u64().filter(|n|*n>=2&&*n<=201).unwrap_or(0);return x.saturating_mul(y) as usize;}
  if !config["schedule"].is_null(){return config["schedule"]["positions"].as_u64().filter(|n|*n>=1&&*n<=10000).unwrap_or(0) as usize;}
  let inner=&config["loops"]["inner"];
  if config["loops"].is_null(){return config["points"].as_array().map_or(0,|v|v.len());}
@@ -90,7 +114,7 @@ fn request(root:&Path,payload:Value)->Result<Value,String>{
    let directory=if payload["trash"]==true{root.join("Trash")}else{root.to_path_buf()};fs::create_dir_all(&directory).map_err(|e|e.to_string())?;
    for item in fs::read_dir(&directory).map_err(|e|e.to_string())?{let path=item.map_err(|e|e.to_string())?.path();if path.extension().and_then(|s|s.to_str())!=Some("json"){continue;}
     let value=fs::read(&path).ok().and_then(|s|serde_json::from_slice::<Value>(&s).ok());
-    if let Some(mut v)=value.filter(|v|validate(v).is_ok()) {clear_missing_result(&mut v);known().lock().map_err(|_|"历史记录暂时无法更新。")?.insert(path.clone());entries.push(json!({"id":v["id"],"name":v["config"]["name"],"database":v["database"],"updated_at":v["updated_at"],"species_count":v["config"]["species"].as_array().map_or(0,|v|v.len()),"point_count":inner_count(&v["config"]),"last_result":v["last_result"]}));}else{unreadable+=1;}
+    if let Some(mut v)=value.filter(|v|validate(v).is_ok()) {clear_missing_result(&mut v);known().lock().map_err(|_|"历史记录暂时无法更新。")?.insert(path.clone());entries.push(json!({"id":v["id"],"name":v["config"]["name"],"database":v["database"],"updated_at":v["updated_at"],"project":v["config"]["project"],"species_count":v["config"]["species"].as_array().map_or(0,|v|v.len()),"calculation_type":v["config"]["calculation_type"],"point_count":inner_count(&v["config"]),"last_result":v["last_result"]}));}else{unreadable+=1;}
    }entries.sort_by(|a,b|b["updated_at"].as_str().cmp(&a["updated_at"].as_str()));Ok(json!({"entries":entries,"directory":root,"unreadable":unreadable}))},
   "read"=>{let path=file(root,payload["id"].as_str().unwrap_or(""))?;let mut value:Value=serde_json::from_slice(&fs::read(&path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;validate(&value)?;clear_missing_result(&mut value);known().lock().map_err(|_|"历史记录暂时无法更新。")?.insert(path);Ok(value)},
   "write"=>{let _lock=WRITES.lock().map_err(|_|"模拟暂时无法保存，请重试。")?;let value=&payload["document"];validate(value)?;let path=file(root,value["id"].as_str().unwrap_or(""))?;
@@ -195,6 +219,32 @@ mod tests{
   fs::remove_dir_all(root).unwrap();fs::remove_dir_all(external).unwrap();
  }
 
+ #[test]
+ fn result_projects_are_read_only_optional_and_follow_saved_metadata() {
+    let root = std::env::temp_dir().join(format!("easyreaktoro-project-history-{}", std::process::id()));
+    let result = root.join("result");
+    fs::create_dir_all(&result).unwrap();
+    let entry = json!({"path":result, "name":"Model", "opened_at":"2026-10-01"});
+    request(&root, json!({"action":"results_remember","entry":entry})).unwrap();
+    let index = root.join("Results/index.json");
+    let before = fs::read(&index).unwrap();
+    let read = || request(&root, json!({"action":"results_list","include_projects":true})).unwrap()["entries"][0].clone();
+    assert_eq!(read(), entry);
+    let metadata = result.join("metadata.json");
+    let bytes = br#"{"config":{"project":{"id":"a","name":"Study A","conditions":"private"}}}"#;
+    fs::write(&metadata, bytes).unwrap();
+    assert_eq!(read()["project"],json!({"id":"a","name":"Study A"}));
+    assert_eq!(fs::read(&metadata).unwrap(), bytes);
+    assert_eq!(request(&root, json!({"action":"results_list"})).unwrap()["entries"][0],entry);
+    fs::write(&metadata, br#"{"config":{"project":{"id":"b","name":"Study B"}}}"#).unwrap();
+    assert_eq!(read()["project"]["id"],"b");
+    for invalid in ["bad JSON", "{}", r#"{"config":{"project":{"name":"Incomplete"}}}"#] {
+        fs::write(&metadata, invalid).unwrap();
+        assert_eq!(read(), entry);
+    }
+    assert_eq!(fs::read(index).unwrap(), before);
+    fs::remove_dir_all(root).unwrap();
+ }
  #[test]fn result_locations_survive_reopen_and_forgetting_never_deletes_files(){
   let root=std::env::temp_dir().join(format!("easyreaktoro-result-history-{}",std::process::id()));fs::create_dir_all(&root).unwrap();
   let result=root.join("user-result");fs::create_dir_all(&result).unwrap();fs::write(result.join("summary.csv"),"preserved").unwrap();
@@ -241,6 +291,8 @@ mod tests{
   assert_eq!(inner_count(&json!({"schedule":{"positions":111},"points":[{}]})),111);
   for positions in [json!(null),json!({"easyreaktoro_empty_number":true}),json!(-1),json!(2.5),json!(10001)]{assert_eq!(inner_count(&json!({"schedule":{"positions":positions},"points":[{}]})),0);}
   assert_eq!(inner_count(&json!({"points":[{},{}],"cycles":4})),2);
+  assert_eq!(inner_count(&json!({"calculation_type":"predominance","diagram":{"x":{"count":31},"y":{"count":51}},"schedule":{"positions":9}})),1581);
+  assert_eq!(inner_count(&json!({"calculation_type":"predominance","diagram":{"x":{"count":-2},"y":{"count":51}}})),0);
   for (inner,count) in [(json!({"mode":"repeat","count":100}),100),(json!({"mode":"list","values":[7,5,7]}),3),(json!({"mode":"range","start":0.0,"end":0.3,"step":0.1}),4),(json!({"mode":"range","start":100,"end":50,"step":-10}),6),(json!({"mode":"range","start":100,"end":50,"step":0}),0),(json!({"mode":"repeat","count":-4}),0),(json!({"mode":"list","values":[{}]}),0)]{assert_eq!(inner_count(&json!({"loops":{"inner":inner}})),count);}
  }
 

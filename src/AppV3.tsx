@@ -1,8 +1,17 @@
+import {useSpeciesLibrary, cleanFilters, type Filters,type SpeciesLibrary} from './species-library';
+import {LibraryTools,MoreFilters,SpeciesAlternatives,SpeciesChecks} from './SpeciesCollections';
+import {Star} from 'lucide-react';
+import {RecordUsage,EditImpact} from './RecordUsage';
+import {PropertyCurves} from './PropertyCurves';
+import {Modal} from './DatabaseModal';
+import {modelLabel,stateLabel,thermoNames,ReferenceList,referenceText,sourceText} from './species-labels';
+import {PortableExport,type ApprovedSelection} from './PortableExport';
 import {translateDatabaseMessage} from './i18n-database-errors';
 import {translateModelMessage} from './i18n-models';
-import {t,useLanguage,setLanguage,normalizeLanguage} from './i18n';
+import {t,useLanguage,setLanguage,normalizeLanguage,translateMessage} from './i18n';
 import {DEFAULT_TRIAL_TP,TrialConditions,readTrialTP,ReadableNumber,readingNumber,type TrialTP} from './database-reading';
 import {DatabaseSwitcher} from './DatabaseSwitcher';
+import {Maintenance,type MaintenanceView} from './Maintenance';
 import {DatabaseVersions} from './DatabaseVersions';
 import {EnvironmentHelp, type RuntimeConnectionError} from './EnvironmentHelp';
 import {historyDatabase} from './simulation-history';
@@ -53,6 +62,8 @@ import {DirectorySetting} from "./WorkbenchSettings";
 import {SimulationPreferences,ResultPreferences,SIMULATION_DEFAULTS,RESULT_DEFAULTS,simulationPreferences,resultPreferences} from "./workbench-preferences";
 import {HistoryDatabase,HistoryEntry,historyList,activeHistoryKey,databaseKey} from "./simulation-history";
 import SimulationWorkbench from "./Simulation";
+import './home-workbench.css';
+import './visual-polish.css';
 import {userMessage} from './user-messages';
 
 type Page = "home" | "databases" | "simulation" | "results" | "settings";
@@ -78,6 +89,7 @@ type Catalog = {
   read_only: boolean;
 };
 type Summary = {
+  collection_id?: string;
   handle_id: string;
   kind: "official" | "rtdb";
   group?: string;
@@ -249,7 +261,7 @@ const pickPath = async (kind: string, defaultDirectory?: string) => {
     });
   else if (kind === "import_rtdb")
     result = await openDialog({
-      title: t("从其他 EasyReaktoro 数据库添加", "Add from another EasyReaktoro database"),
+      title: t("选择要比较的数据库", "Choose a database to compare"),
       directory: false,
       multiple: false,
       defaultPath: defaultDirectory,
@@ -281,6 +293,10 @@ const api = <T,>(command: string, args: Record<string, unknown> = {}) =>
     });
 const label = (summary: Summary | null) =>
   summary?.embedded_name || summary?.path?.split("/").pop() || t("数据库", "Database");
+const isDefaultDatabase = (current:Summary|null,db?:DefaultDb) =>
+  !!current && !!db && (db.kind==='rtdb'
+    ? current.kind==='rtdb' && current.path===db.path
+    : current.kind==='official' && current.group===db.group && current.embedded_name===db.name);
 const errText = (error:unknown) => translateDatabaseMessage(userMessage(error));
 
 export default function AppV3() {
@@ -318,11 +334,7 @@ export default function AppV3() {
   const [details, setDetails] = useState<Details | null>(null);
   const [detailsError,setDetailsError]=useState("");
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState({
-    state: "All",
-    model: "All",
-    elements: [] as string[],
-  });
+  const [filters, setFilters] = useState<Filters>(cleanFilters);
   const [offset, setOffset] = useState(0);
   const [total, setTotal] = useState(0);
   const [settingsTab, setSettingsTab] = useState<
@@ -338,10 +350,17 @@ export default function AppV3() {
     | "import"
     | "export"
     | "versions"
+    | "maintenance"
     | null
   >(null);
   const [simulationActive,setSimulationActive]=useState(false),[composeForSimulation,setComposeForSimulation]=useState(false);
   const [menu, setMenu] = useState(false);
+  const [maintenance, setMaintenance] = useState<MaintenanceView>({kind:'references'});
+  const showMaintenance = (view:MaintenanceView) => {
+    setMenu(false);
+    setMaintenance(view);
+    setDialog('maintenance');
+  };
   const [notification, setNotification] = useState({message: "", attention: false});
   const toast = notification.message, toastNeedsAttention = notification.attention;
   const setToast = (message: string, attention = false) => setNotification({message, attention});
@@ -364,6 +383,9 @@ export default function AppV3() {
   const detailRequest = useRef(0);
   const evaluationRequest = useRef(0);
   const currentSummary = useRef(summary); currentSummary.current = summary;
+  const lib=useSpeciesLibrary(summary,filters,setAttentionToast);
+  const [shareNames,setShareNames]=useState<string[]>();
+  const origin=useRef<{handle:string;offset:number;focus?:string}>();
   const currentDialog = useRef(dialog); currentDialog.current = dialog;
   const currentPrefs=useRef(prefs); currentPrefs.current=prefs;
   const pendingAction = useRef<null | (() => Promise<void> | void)>(null);
@@ -506,7 +528,7 @@ export default function AppV3() {
     return () => clearTimeout(id);
   }, [toast, toastNeedsAttention]);
   useEffect(() => {
-    const refresh = () => {void refreshSummary().catch(error=>setAttentionToast(t(`刷新失败：${errText(error)}`, `Could not refresh: ${errText(error)}`)));};
+    const refresh = (event:Event) => {if((event as CustomEvent).detail?.fromEditor)return; void refreshSummary().catch(error=>setAttentionToast(t(`刷新失败：${errText(error)}`, `Could not refresh: ${errText(error)}`)));};
     window.addEventListener("easyreaktoro:species-mutated", refresh);
     return () =>
       window.removeEventListener("easyreaktoro:species-mutated", refresh);
@@ -592,37 +614,43 @@ export default function AppV3() {
         setAttentionToast(t(`连接失败：${errText(error)}`, `Connection failed: ${errText(error)}`));
     }
   };
-  const loadRows = async (at = offset) => {
+  const loadRows = async (at = offset, focusId?: string) => {
     if (!summary) return;
     const seq = ++request.current;
     setRowsLoading(true);setRowsError("");
     try {
-      const result = await api<{ items: Species[]; total: number; models:string[]; states:string[] }>(
+      const result = await api<{ items: Species[]; total: number; offset?: number; models:string[]; states:string[] }>(
         "species_page",
         {
           handleId: summary.handle_id,
           offset: at,
+          ...(focusId ? {focusId} : {}),
           limit: 100,
-          query,
-          stateFilter: filters.state,
+          query:lib.target?'':query,
+          stateFilter:lib.target?'All':filters.state,
           charge: null,
-          modelFilter: filters.model,
-          elements: filters.elements,
+          modelFilter:lib.target?'All':filters.model,
+          elements:lib.target?[]:filters.elements,
+          ...(lib.included===undefined?{}:{includeIds:lib.included}),
         },
       );
       if (seq !== request.current) return;
       setRows(result.items);
       setFacets({models:result.models,states:result.states});
       setTotal(result.total);
-      setOffset(at);
+      setOffset(result.offset ?? at);
       const current=currentSelected.current;
-      const matched=current&&result.items.find(x=>current.id?x.id===current.id:x.name===current.name);
+      const matched=focusId ? result.items.find(x=>x.id===focusId) : current&&result.items.find(x=>current.id?x.id===current.id:x.name===current.name);
       if (!matched) {
-        if(result.items.length)void selectSpecies(result.items[0]);
+        if(result.items.length) {
+          const oldIndex=focusId ? rows.findIndex(x=>x.id===focusId) : 0;
+          void selectSpecies(result.items[Math.max(0,Math.min(oldIndex,result.items.length-1))]);
+        }
         else {currentSelected.current=null;setSelected(null);setDetails(null);setDetailsError("");detailRequest.current++;evaluationRequest.current++;setEvaluation(null);}
-      } else if(matched.fingerprint!==current?.fingerprint || matched.name!==current?.name || matched.formula!==current?.formula || matched.model!==current?.model) {
+      } else if(focusId || matched.fingerprint!==current?.fingerprint || matched.name!==current?.name || matched.formula!==current?.formula || matched.model!==current?.model) {
         void selectSpecies(matched);
       }
+      return Boolean(matched);
     } catch (error) {
       if (seq === request.current) {
         setRowsError(t(`species 列表未能读取：${errText(error)}`, `Could not load the species list: ${errText(error)}`));setRows([]);setTotal(0);setOffset(0);
@@ -633,14 +661,20 @@ export default function AppV3() {
   const loadRowsRef=useRef(loadRows);loadRowsRef.current=loadRows;
   useEffect(() => {
     if(summary)setRowsLoading(true);
-    const id = setTimeout(() => loadRows(0), 180);
+    if(lib.target && !origin.current && summary)origin.current={handle:summary.handle_id,offset,focus:currentSelected.current?.id};
+    const id = setTimeout(() => {
+      const saved=origin.current;
+      if(!lib.target)origin.current=undefined;
+      if(!lib.target&&saved&&saved.handle===summary?.handle_id)void loadRows(saved.offset,saved.focus);
+      else void loadRows(0);
+    },lib.target||origin.current?0:180);
     return () => { clearTimeout(id); request.current++; };
   }, [
     summary?.handle_id,
     query,
     filters.state,
     filters.model,
-    filters.elements.join("|"),
+    filters.elements.join("|"),JSON.stringify(lib.included),lib.target?.id,
   ]);
   const addRecent = (s: Summary) => {
     if (!s.path) return;
@@ -657,19 +691,54 @@ export default function AppV3() {
       ].slice(0, 12),
     });
   };
-  const [databaseIntent,setDatabaseIntent]=useState<'browse'|'simulation'>('browse');
+  const [databaseIntent,setDatabaseIntent]=useState<'browse'|'simulation'|'new'>('browse');
+  const [newSimulation,setNewSimulation]=useState<number>();
+  const newRequest=useRef(0);
+  useEffect(()=>{if(page!=='simulation')setNewSimulation(undefined);},[page]);
+  const startBlank=()=>{
+    setSimulationOpened(true);
+    setNewSimulation(++newRequest.current);
+    setPage('simulation');
+  };
+  const newFromHome=async()=>{
+    if(busyRef.current||simulationRunning.current)return;
+    if(currentSummary.current){startBlank();return;}
+    const database=prefs.default_database;
+    if(database){
+      setBusy(true);
+      try{
+        const r=await api<{summary:Summary}>(database.kind==='rtdb'?'rtdb_open':'database_open',
+          database.kind==='rtdb'?{path:database.path}:{group:database.group,name:database.name});
+        acceptSummary(r.summary);
+        startBlank();
+        return;
+      }catch(error){
+        setAttentionToast(t('无法打开默认数据库。','Could not open the default database. ')+errText(error));
+      }finally{setBusy(false);}
+    }
+    setDatabaseIntent('new');setLibraryVisible(true);setPage('databases');
+  };
   useEffect(()=>{if(page!=='databases')setDatabaseIntent('browse');},[page]);
   const chooseSimulationDatabase=()=>{setDatabaseIntent('simulation');setLibraryVisible(true);setPage('databases');};
   const enterSimulation=()=>{setSimulationOpened(true);if(summary)setPage('simulation');else chooseSimulationDatabase();};
   const showSimulationHistory=()=>{(window as any).__easyreaktoroShowSimulationHistory=true;setSimulationOpened(true);setPage('simulation');window.dispatchEvent(new Event('easyreaktoro:simulation-history'));};
   const continueLastSimulation=async()=>{
     if(!lastSimulation){enterSimulation();return;}
-    if(busyRef.current||simulationRunning.current)return;
+    if(busyRef.current)return;
+    if(simulationRunning.current){setPage('simulation');return;}
+    if(currentSummary.current&&databaseKey(historyDatabase(currentSummary.current))===databaseKey(lastSimulation.database)){
+      if(!simulationOpened){
+        localStorage.setItem(activeHistoryKey(databaseKey(lastSimulation.database)||''),lastSimulation.id);
+        setSimulationOpened(true);
+      }
+      if(!simulationOpened||localStorage.getItem('easyreaktoro.simulation.active')===lastSimulation.id){
+        setPage('simulation');return;
+      }
+    }
     await guard(async()=>{
       setBusy(true);
       try{
-        const database=lastSimulation.database,current=currentSummary.current;
-        if(simulationOpened && current && databaseKey(historyDatabase(current))===databaseKey(database)) {setPage('simulation');return;}
+        const database=lastSimulation.database;
         const result=await api<{summary:Summary}>(database.kind==='rtdb'?'rtdb_open':'database_open',database.kind==='rtdb'?{path:database.path}:{group:database.group,name:database.name});
         localStorage.setItem(activeHistoryKey(databaseKey(database)||''),lastSimulation.id);
         localStorage.setItem('easyreaktoro.simulation.active',lastSimulation.id);
@@ -686,14 +755,15 @@ export default function AppV3() {
     request.current++; detailRequest.current++; evaluationRequest.current++;
     setRows([]); setRowsError("");setDetailsError("");setOffset(0); setTotal(0); setValidation(null); setLibraryVisible(false);
     setSummary(s);
-    if(databaseIntent==='simulation'){setSimulationOpened(true);setPage('simulation');}else setPage("databases");
+    if(databaseIntent==='new')startBlank();
+    else if(databaseIntent==='simulation'){setSimulationOpened(true);setPage('simulation');}else setPage("databases");
     setDatabaseIntent('browse');
     setSelected(null);
     setDetails(null);
     setEvaluation(null);
     setTp(STANDARD_TP);
     setQuery("");
-    setFilters({ state: "All", model: "All", elements: [] });
+    setFilters(cleanFilters());origin.current=undefined;
     if (s.path) addRecent(s);
   };
   const switchSimulationDatabase=async(database:import('./simulation-history').HistoryDatabase)=>{if(busyRef.current||simulationRunning.current)return;await guard(async()=>{setBusy(true);try{const r=await api<{summary:Summary}>(database.kind==='rtdb'?'rtdb_open':'database_open',database.kind==='rtdb'?{path:database.path}:{group:database.group,name:database.name});acceptSummary(r.summary);setSimulationOpened(true);setPage('simulation');}catch(error){setAttentionToast(t("数据库未能打开：", "Could not open the database: ")+errText(error));}finally{setBusy(false);}});};
@@ -765,10 +835,11 @@ export default function AppV3() {
     const seq = ++detailRequest.current;
     evaluationRequest.current++;
     setDetails(null);setDetailsError("");
+    const sameRecord=species.id && currentSelected.current?.id===species.id;
     currentSelected.current=species;
     setSelected(species);
     setEvaluation(null);
-    setTp(STANDARD_TP);
+    if (!sameRecord) setTp(STANDARD_TP);
     try {
       const result = await api<Details>("species_details", {
         handleId: summary!.handle_id,
@@ -788,7 +859,7 @@ export default function AppV3() {
     });
     if(currentSummary.current?.handle_id !== active.handle_id) return;
     currentSummary.current=r.summary;
-    setSummary(r.summary);
+    setSummary(r.summary);setValidation(null);
     await loadRowsRef.current();
   };
   const save = async () => {
@@ -803,6 +874,7 @@ export default function AppV3() {
       if(r.success !== true || r.summary?.handle_id !== active.handle_id || r.summary?.dirty !== false) throw new Error(t("无法确认文件是否已保存，请检查保存位置后重试。当前修改已保留。", "The save could not be confirmed. Check the destination and try again. Your changes have been retained."));
       setSummary(r.summary);
       currentSummary.current = r.summary;
+      if(currentSelected.current) void selectSpecies(currentSelected.current);
       (r.backup_warning?setAttentionToast:setToast)(r.backup_warning?t(`数据库已保存。${r.backup_warning}`,`Database saved. ${translateDatabaseMessage(r.backup_warning)}`):t("数据库已保存", "Database saved"));
     } catch (error) {
       setAttentionToast(t(`保存失败：${errText(error)}`, `Could not save: ${errText(error)}`));
@@ -875,6 +947,11 @@ export default function AppV3() {
       setAttentionToast(t("该 species 没有可删除的本地记录 ID", "This species has no local record ID to delete."));
       return;
     }
+    const dependents=details?.links?.used_by?.direct;
+    if(dependents?.length){
+      setAttentionToast(t("无法删除。以下 species 仍引用这条记录","Cannot delete a record used by other species")+' · '+dependents.slice(0,4).join(', ')+(dependents.length>4?' …':''));
+      return;
+    }
     if (
       !confirm(
         t(`确定从当前数据库删除“${selected.name}”吗？保存前仍可通过放弃更改撤销。`, `Delete “${selected.name}” from this database? You can discard database changes to undo this before saving.`),
@@ -892,7 +969,7 @@ export default function AppV3() {
       detailRequest.current++; evaluationRequest.current++;
       setSelected(null);
       setDetails(null);
-      setEvaluation(null);
+      setEvaluation(null);setValidation(null);
       await loadRows(0);
       setToast(t("species 已删除，保存数据库后生效", "Species deleted. Save the database to keep this change."));
     } catch (error) {
@@ -919,7 +996,7 @@ export default function AppV3() {
   },[catalogState,page,libraryVisible,summary?.handle_id]);
   useEffect(()=>{
     const keydown=(event:KeyboardEvent)=>{
-      if(currentDialog.current || report || busyRef.current) return;
+      if(currentDialog.current || report || busyRef.current || document.querySelector('[role="dialog"]')) return;
       if(event.key==='Escape'){setMenu(false);return;}
       if(!(event.metaKey || event.ctrlKey) || event.altKey) return;
       if(event.key.toLowerCase()==='s' && page==='databases' && currentSummary.current){event.preventDefault();if(currentSummary.current.dirty && !currentSummary.current.read_only) void save().catch(()=>{});}
@@ -935,7 +1012,7 @@ export default function AppV3() {
         <strong className="page-context">{{home:t("主页", "Home"),databases:t("数据库", "Database"),simulation:t("模拟", "Simulation"),results:t("结果", "Results"),settings:t("设置", "Settings")}[page]}</strong>
         <div className="commandbar-slot" ref={setWorkbenchToolbar}/>
         {summary && page==='simulation' ? <DatabaseSwitcher name={label(summary).replace(/\.rtdb$/i,'')} current={historyDatabase(summary)} currentCounts={{species_count:summary.species_count,element_count:summary.element_count}} dirty={summary.dirty} disabled={busy||simulationActive} catalog={catalog} recents={prefs.recent_databases} onChoose={database=>void switchSimulationDatabase(database)} onFile={()=>{void (async()=>{try{const path=await pickPath('open_rtdb');await switchSimulationDatabase({kind:'rtdb',path,name:localDatabaseName(path)});}catch(error){if(!String(error).includes('cancelled'))setAttentionToast(errText(error));}})();}} onCombine={()=>{void guard(()=>{setComposeForSimulation(true);setDialog('compose');});}} onInspect={()=>{setLibraryVisible(false);setPage('databases');}}/> : summary && page==='databases' && libraryVisible && <button className="context-database" title={t(`当前数据库：${label(summary)}`, `Current database: ${label(summary)}`)} onClick={()=>{setLibraryVisible(false);setPage('databases');}}><Database size={14}/><span>{label(summary).replace(/\.rtdb$/i,'')}</span>{summary.dirty && <i title={t("有未保存的数据库修改", "Unsaved database changes")}/>}</button>}
-        <button className="shell-icon theme-quick" aria-label={t("切换浅色或深色", "Switch between light and dark")} title={t("切换浅色 / 深色；跟随系统可在设置中选择", "Switch between light and dark; follow system appearance in Settings")} onClick={()=>{const current=currentPrefs.current;const dark=current.theme==='dark' || (current.theme==='system' && window.matchMedia('(prefers-color-scheme: dark)').matches);savePrefs({...current,theme:dark?'light':'dark'});}}>{prefs.theme==='light'?<Moon size={16}/>:<Sun size={16}/>}</button>
+        <button className="shell-icon theme-quick" aria-label={t("切换浅色或深色", "Switch between light and dark")} title={t("切换浅色 / 深色；跟随系统可在设置中选择", "Switch between light and dark; follow system appearance in Settings")} onClick={()=>{const current=currentPrefs.current;const dark=current.theme==='dark' || (current.theme==='system' && window.matchMedia('(prefers-color-scheme: dark)').matches);savePrefs({...current,theme:dark?'light':'dark'});}}><Moon size={16}/><Sun size={16}/></button>
       </header>
       <div className="body">
         {drawer && <button className="nav-scrim" aria-label={t("关闭导航抽屉", "Close navigation drawer")} onClick={()=>setDrawer(false)}/>}
@@ -1009,7 +1086,8 @@ export default function AppV3() {
                 setPage("databases");
               }}
               onOpen={openLocal}
-              onSimulation={enterSimulation}
+              onSimulation={()=>void newFromHome()}
+              running={simulationActive}
               lastSimulation={lastSimulation}
               onResumeSimulation={()=>{void continueLastSimulation();}}
               onHistory={showSimulationHistory}
@@ -1018,7 +1096,8 @@ export default function AppV3() {
           )}{" "}
           {page === "databases" &&
             (summary && !libraryVisible ? (
-              <Workspace toolbar={workbenchToolbar}
+              <Workspace isDefault={isDefaultDatabase(summary,prefs.default_database)} toolbar={workbenchToolbar} lib={lib} onMaintain={showMaintenance}
+                onShare={(names:string[])=>{setShareNames(names);setDialog("export");}}
                 onSimulation={enterSimulation}
                 {...{
                   summary,
@@ -1067,10 +1146,10 @@ export default function AppV3() {
                   setDialog("import");
                 }}
                 onExport={() => {
-                  setMenu(false);
+                  setMenu(false);setShareNames(undefined);
                   setDialog("export");
                 }}
-                onValidate={async () => { if(busyRef.current) return;setBusy(true);try {
+                onValidate={async () => { setMenu(false);if(busyRef.current) return;setBusy(true);try {
                   const r = await api<any>("validate_database", {
                     handleId: summary.handle_id,
                   });
@@ -1094,7 +1173,13 @@ export default function AppV3() {
                   const path = await pickPath("save_rtdb", prefs.save_directory);
                   const result = await api<{summary:Summary;success:boolean;backup_warning?:string}>("rtdb_save_as", {handleId:summary.handle_id,path});
                   if(result.success !== true || result.summary?.dirty !== false) throw new Error(t("无法确认文件是否已另存，请检查保存位置后重试。", "The new copy could not be confirmed. Check the destination and try again."));
-                  acceptSummary(result.summary); (result.backup_warning?setAttentionToast:setToast)(result.backup_warning?t(`已另存为：${path}。${result.backup_warning}`,`Saved as: ${path}. ${translateDatabaseMessage(result.backup_warning)}`):t(`已另存为：${path}`, `Saved as: ${path}`));
+                  if(result.summary.handle_id===summary.handle_id){
+                    currentSummary.current=result.summary;
+                    setSummary(result.summary);
+                    if(result.summary.path) addRecent(result.summary);
+                    if(currentSelected.current) void selectSpecies(currentSelected.current);
+                  } else acceptSummary(result.summary);
+                  (result.backup_warning?setAttentionToast:setToast)(result.backup_warning?t(`已另存为：${path}。${result.backup_warning}`,`Saved as: ${path}. ${translateDatabaseMessage(result.backup_warning)}`):t(`已另存为：${path}`, `Saved as: ${path}`));
                 } catch(error) { if(!String(error).includes("cancelled")) setAttentionToast(t(`另存为失败：${errText(error)}`, `Could not save as: ${errText(error)}`)); } finally {setBusy(false);} }}
                 onEvaluate={evaluate}
               />
@@ -1110,13 +1195,13 @@ export default function AppV3() {
                 onOpenLocal={openLocal}
                 onNew={() => guard(() => setDialog("new"))}
                 onCompose={() => guard(() => setDialog("compose"))}
-                forSimulation={databaseIntent==='simulation'}
+                forSimulation={databaseIntent!=='browse'}
                 onCancelIntent={()=>setDatabaseIntent('browse')}
                 onRuntime={showRuntimeSettings}
                 onRetry={()=>loadCatalog(runtime)}
               />
             ))}{" "}
-          {simulationOpened && <div hidden={page !== "simulation" && page !== "results"} style={{height:"100%"}}><SimulationWorkbench summary={summary} runtime={runtime} onRunningChange={value=>{simulationRunning.current=value;setSimulationActive(value);}} autoSave={prefs.auto_save_simulations!==false} onDatabases={chooseSimulationDatabase} onRuntime={showRuntimeSettings} exportDirectory={prefs.export_directory} view={page==='results'?'results':'simulation'} visible={page==='simulation' || page==='results'} onViewChange={setPage} toolbar={workbenchToolbar} theme={prefs.theme} onHistoryDatabase={database=>{void guard(async()=>{try{const result=await api<{summary:Summary}>(database.kind==="rtdb"?"rtdb_open":"database_open",database.kind==="rtdb"?{path:database.path}:{group:database.group,name:database.name});acceptSummary(result.summary);setSimulationOpened(true);setPage("simulation");}catch(error){setAttentionToast(t("此模拟的数据库未能打开：", "Could not open this simulation's database: ")+errText(error));}});}}/></div>}{" "}
+          {simulationOpened && <div hidden={page !== "simulation" && page !== "results"} style={{height:"100%"}}><SimulationWorkbench requestNewSimulation={newSimulation} groups={lib.groups} summary={summary} runtime={runtime} onRunningChange={value=>{simulationRunning.current=value;setSimulationActive(value);}} autoSave={prefs.auto_save_simulations!==false} onDatabases={chooseSimulationDatabase} onRuntime={showRuntimeSettings} exportDirectory={prefs.export_directory} view={page==='results'?'results':'simulation'} visible={page==='simulation' || page==='results'} onViewChange={setPage} toolbar={workbenchToolbar} theme={prefs.theme} onHistoryDatabase={database=>{void guard(async()=>{try{const result=await api<{summary:Summary}>(database.kind==="rtdb"?"rtdb_open":"database_open",database.kind==="rtdb"?{path:database.path}:{group:database.group,name:database.name});acceptSummary(result.summary);setSimulationOpened(true);setPage("simulation");}catch(error){setAttentionToast(t("此模拟的数据库未能打开：", "Could not open this simulation's database: ")+errText(error));}});}}/></div>}{" "}
           {page === "settings" && (
             <SettingsPage
               {...{
@@ -1185,6 +1270,7 @@ export default function AppV3() {
       {exitSaveError && <ConfirmDialog title={t("模拟尚未保存，确定退出？", "Quit with unsaved simulation changes?")} onCancel={()=>setExitSaveError('')} confirmLabel={t("放弃未保存内容并退出", "Discard changes and quit")} onConfirm={()=>{setExitSaveError('');if(currentSummary.current?.dirty){pendingAction.current=async()=>{await getCurrentWindow().destroy();};setDialog('close');}else void getCurrentWindow().destroy();}}><p>{t("自动保存未完成，退出会丢失最近修改。继续编辑后可重试保存或另存模拟设置。", "Automatic saving has not finished. Quitting will lose recent changes. Continue editing to retry saving or save a copy of the simulation settings.")}</p><p>{exitSaveError}</p></ConfirmDialog>}
       {(dialog === "species-new" || dialog === "species-edit") && summary && (
         <SpeciesEditor
+          defaultPath={isDefaultDatabase(summary,prefs.default_database)?summary.path:undefined}
           handleId={summary.handle_id}
           existing={dialog === "species-edit" ? details : null}
           registerExit={request=>{editorExit.current=request;}}
@@ -1192,15 +1278,35 @@ export default function AppV3() {
           onClose={() => setDialog(null)}
           onSaved={async (species) => {
             const command = species.id ? "species_update" : "species_create";
+            // Only send changed fields. Sending a full record through the JSON bridge
+            // can round unaffected coefficients or rewrite internal provenance data.
             const args: any = { handleId: summary.handle_id, species };
-            if (species.id) args.speciesId = species.id;
+            if (species.id) {
+              args.speciesId = species.id;
+              const patch = Object.fromEntries(Object.entries(species).filter(([key, value]) =>
+                JSON.stringify(value) !== JSON.stringify(details?.[key])));
+              args.species = {...patch, fingerprint:species.fingerprint};
+            }
             const r = await api<any>(command, args);
             currentSummary.current=r.summary;
             setSummary(r.summary);
             setDialog(null);
-            setQuery(r.species.name);setFilters({state:'All',model:'All',elements:[]});
+            if (r.unchanged) return;
+            window.dispatchEvent(new CustomEvent("easyreaktoro:species-mutated",{detail:{fromEditor:true}}));
             setEvaluation(null); setValidation(null);
-            await selectSpecies({...r.species,model:r.species.model.type});
+            if(species.id) {
+              const found = await loadRowsRef.current(offset, species.id);
+              if(found===false) {
+                setToast(t("species 已更新，不再符合当前筛选条件。请保存数据库文件。", "Species updated. It no longer matches your filters. Save the database file to keep the change."));
+                return;
+              }
+            } else {
+              const found=await loadRowsRef.current(offset,r.species.id);
+              if(found===false){
+                setToast(t("已创建 species，当前筛选未包含它。请保存数据库文件。","Species created outside the current list. Save the database file to keep it."));
+                return;
+              }
+            }
             setToast(t(`${species.id ? "species 已更新" : "species 已创建"}，请保存数据库文件。`, `${species.id ? "Species updated" : "Species created"}. Save the database file to keep this change.`));
           }}
         />
@@ -1220,6 +1326,7 @@ export default function AppV3() {
       )}
       {dialog === "import" && summary && (
         <ImportDialog
+          onCompare={()=>showMaintenance({kind:'merge'})}
           summary={summary}
           onClose={() => setDialog(null)}
           onDone={async (updated) => {
@@ -1232,7 +1339,7 @@ export default function AppV3() {
         />
       )}
       {dialog === "export" && summary && (
-        <ExportDialog
+        <ExportDialog initialNames={shareNames}
           summary={summary}
           defaultDirectory={prefs.export_directory}
           onClose={() => setDialog(null)}
@@ -1245,7 +1352,17 @@ export default function AppV3() {
           }}
         />
       )}
-      {dialog === "versions" && summary && !summary.read_only && <DatabaseVersions handleId={summary.handle_id} databaseName={label(summary)} onClose={()=>setDialog(null)} onRestored={path=>{setDialog(null);void openLocal(path);}}/>}
+      {dialog==="maintenance" && summary&&!summary.read_only&&<Maintenance key={summary.handle_id} handleId={summary.handle_id}
+        database={label(summary)} view={maintenance} checked={lib.selected} onVersions={()=>setDialog('versions')} onClose={()=>setDialog(null)}
+        pick={()=>api<string>('pick_path',{kind:'import_rtdb'})}
+        onApplied={async(updated,count)=>{
+          currentSummary.current=updated;
+          setSummary(updated);setDialog(null);setEvaluation(null);setValidation(null);
+          window.dispatchEvent(new CustomEvent("easyreaktoro:species-mutated",{detail:{fromEditor:true}}));
+          setToast(t("已应用更改，保存数据库后写入文件。","Changes applied. Save the database to write them to disk.")+" · "+count);
+          await loadRowsRef.current(offset,currentSelected.current?.id);
+        }}/>}
+      {dialog === "versions" && summary && !summary.read_only && <DatabaseVersions onRecord={(version,id,name)=>showMaintenance({kind:'restore',version,id,name})} handleId={summary.handle_id} databaseName={label(summary)} onClose={()=>setDialog(null)} onRestored={path=>{setDialog(null);void openLocal(path);}}/>}
       {dialog === "close" && (
         <Modal title={t("保存未完成的更改？", "Save your changes?")} busy={busy} onClose={() => { pendingAction.current = null; setDialog(null); }}>
           <p className="modal-copy">“{label(summary)}{t("”包含未保存更改。保存失败时会保留当前数据库。", "” has unsaved changes. If saving fails, the database will remain open.")}</p>
@@ -1268,11 +1385,11 @@ export default function AppV3() {
       {report && <Modal title={report.kind === "export" ? t("导出结果", "Export results") : t("数据库验证", "Database validation")} onClose={() => setReport(null)}>
         {report.output_path && <p className="modal-copy selectable">{report.output_path}</p>}
         <p className="modal-copy">{report.kind === "export" ? t(`已导出 ${report.export_count} 个 species，排除 ${report.exclude_count} 个；Reaktoro 重新加载验证通过。`, `Exported ${report.export_count} species and excluded ${report.exclude_count}. Reaktoro successfully reloaded the exported data.`) : t(`${report.species_count} 个 species · ${report.status === "valid" ? "验证通过" : `发现 ${report.issues.length} 项需要检查的记录`}`, `${report.species_count} species · ${report.status === "valid" ? "Validation passed" : `${report.issues.length} records need review`}`)}</p>
-        <div className="report-list">{(report.issues || report.exclusions || []).map((item:any,index:number) => <article key={index}><strong>{item.species || item.name}</strong><p>{translateDatabaseMessage(item.message || item.reason || "")}</p></article>)}</div>
+        <div className="report-list">{(report.issues || report.exclusions || []).map((item:any,index:number) => <article key={index}>{item.species&&lib.byName.get(item.species)?<button className="lib-link" onClick={()=>{lib.go(item.species);setReport(null);}}>{item.species}</button>:<strong>{item.species || item.name}</strong>}<p>{translateDatabaseMessage(item.message || item.reason || "")}</p></article>)}</div>
         <div className="modal-actions"><button className="primary" onClick={() => setReport(null)}>{t("完成", "Done")}</button></div>
       </Modal>}
       {busy && <div className="operation-shield" role="status"><div className="panel">{t("正在处理，请稍候…", "Working, please wait…")}</div></div>}
-      {toast && (
+      {toast && (toastNeedsAttention || !dialog) && (
         <div className={`toast ${toastNeedsAttention ? 'attention' : ''}`} role={toastNeedsAttention ? "alert" : "status"} aria-live="polite">
           <Info size={14} />
           <span>{translateDatabaseMessage(toast)}</span><button aria-label={t("关闭提示", "Dismiss notification")} onClick={()=>setToast('')}><X size={16}/></button>
@@ -1305,60 +1422,79 @@ function Nav({
   );
 }
 
-export function HomePage({runtime,candidates,prefs,summary,discovering,connectionError,onDiscover,onChoose,onChooseFolder,onCandidate,onContinue,onManage,onOpen,onSimulation,onResults,lastSimulation,onResumeSimulation,onHistory}: {
+export function HomePage({runtime,candidates,prefs,summary,discovering,connectionError,onDiscover,onChoose,onChooseFolder,onCandidate,onContinue,onManage,onOpen,onSimulation,onResults,lastSimulation,onResumeSimulation,onHistory,running=false}: {
   runtime:Runtime;candidates:Candidate[];prefs:Preferences;summary:Summary|null;discovering:boolean;connectionError?:RuntimeConnectionError|null;
   onDiscover:()=>void;onChoose:()=>void;onChooseFolder:()=>void;onCandidate:(p:string)=>void;
   onContinue:()=>void;onManage:()=>void;onOpen:(path?:string)=>void;onSimulation:()=>void;onResults:()=>void;
-  lastSimulation?:HistoryEntry|null;onResumeSimulation?:()=>void;onHistory?:()=>void;
+  running?:boolean;lastSimulation?:HistoryEntry|null;onResumeSimulation?:()=>void;onHistory?:()=>void;
 }) {
   useLanguage();
-  return <div className="scroll-page home-page">
-    <header className="home-welcome">
-      <div><span className="eyebrow">EASYREAKTORO</span><h1>{t("从热力学数据，到反应与结果", "From thermodynamic data to reactions and results")}</h1><p>{t("定义化学体系，构建平衡计算，观察物质如何变化。", "Define a chemical system, set up equilibrium calculations, and follow its evolution.")}</p></div>
+  const db=prefs.default_database;
+  const chosen=summary?label(summary):db?.kind==='rtdb'?localDatabaseName(db.path):db?.name;
+  const isDefault=isDefaultDatabase(summary,db);
+  const origin=summary?.path || (!summary&&db?.kind==='rtdb'?db.path:chosen);
+  return <div className="scroll-page home-page home-start">
+    <div className="start-content">
+    <header className="start-heading">
+      <h1>EasyReaktoro</h1>
       {runtime.available && <button className="home-runtime" onClick={onDiscover} title={runtime.python}><i/><span>Reaktoro {runtime.version}{t(" 已连接", " Connected")}</span><ChevronRight size={14}/></button>}
     </header>
     {!runtime.available && <section className="home-environment panel">
       <EnvironmentHelp {...{runtime,candidates,connectionError,discovering,onDiscover,onChoose,onChooseFolder,onCandidate}}/>
       {runtime.status !== "probing" && <p className="offline-access">{t("暂不连接？", "Connect later?")}<button className="text-button" onClick={onManage}>{t("离线管理 .rtdb", "Manage .rtdb files offline")}</button></p>}
     </section>}
-    {summary && <section className="home-current panel"><div className="home-current-icon"><Database size={23}/></div><div><small>{t("当前数据库", "Current database")}{summary.dirty?t(" · 有未保存的修改", " · Unsaved changes"):''}</small><h2>{label(summary)}</h2><p>{summary.species_count.toLocaleString()}{t(" 个 species · ", " species · ")}{summary.element_count}{t(" 个元素 · ", " elements · ")}{summary.read_only?t("只读数据", "Read-only data"):t("可编辑数据", "Editable data")}</p></div><div className="button-row"><button className="secondary" onClick={onContinue}>{t("查看 species", "Browse species")}</button><button className="primary" onClick={onSimulation}><FlaskConical size={16}/>{t("进入模拟", "Open simulation")}<ChevronRight size={15}/></button></div></section>}
-    <div className="home-workflow" aria-label={t("计算工作流程", "Calculation workflow")}>
-      <button className="workflow-card" onClick={onManage}><span className="workflow-card-top"><Database size={23}/><small>{t("01 / 数据", "01 / Data")}</small></span><h2>{t("数据库与 species 管理", "Database and species management")}</h2><p>{t("按名称、化学式或元素寻找 species，检查热力学参数与来源。", "Find species by name, formula, or element, and inspect thermodynamic parameters and sources.")}</p><span className="workflow-card-link">{t("查看我的数据库和系统数据库", "Browse my databases and system databases")}<ChevronRight size={16}/></span></button>
-      <article className="workflow-card home-simulation-card"><button className="home-simulation-primary" onClick={lastSimulation?(onResumeSimulation||onSimulation):onSimulation}><span className="workflow-card-top"><FlaskConical size={23}/><small>{t("02 / 模拟", "02 / Simulation")}</small></span><h2>{lastSimulation?t("继续上次模拟", "Continue last simulation"):t("构建平衡计算", "Set up equilibrium calculations")}</h2>{lastSimulation?<p className="home-simulation-summary"><strong>{lastSimulation.name}</strong><span>{lastSimulation.database.name} · {lastSimulation.species_count}{t(" 个 species · ", " species · ")}{lastSimulation.point_count}{t(" 个路径位置", " path positions")}</span></p>:<p>{t("选择可能生成的 species，设置温压路径、投料变化与物料传递；随时切换图形设置和 Python 代码。", "Choose the species allowed at equilibrium, set temperature and pressure paths, vary inputs, and transfer material between reactions. Switch between graphical settings and Python code at any time.")}</p>}<span className="workflow-card-link">{lastSimulation?t("恢复 species、参数与代码", "Restore species, parameters, and code"):summary?t("继续当前体系", "Continue with this system"):t("选择数据库后开始", "Choose a database to begin")}<ChevronRight size={16}/></span></button>{onHistory&&<div className="home-simulation-secondary"><button className="text-button" onClick={onHistory}><History size={14}/>{t("模拟历史", "Simulation history")}</button></div>}</article>
-      <button className="workflow-card" onClick={onResults}><span className="workflow-card-top"><ChartNoAxesCombined size={23}/><small>{t("03 / 结果", "03 / Results")}</small></span><h2>{t("查看与比较结果", "View and compare results")}</h2><p>{t("打开计算结果或导入表格，比较不同条件，保存图表与工作区。", "Open calculation results or import tables, compare conditions, and save charts and workspaces.")}</p><span className="workflow-card-link">{t("打开结果", "Open results")}<ChevronRight size={16}/></span></button>
-    </div>
-    <div className="home-recent-heading"><h2>{t("最近数据库", "Recent databases")}</h2><button className="text-button" onClick={()=>onOpen()}><FolderOpen size={15}/>{t("打开 .rtdb", "Open .rtdb")}</button></div>
-    <RecentHome recents={prefs.recent_databases} onOpen={onOpen}/>
-    <div className="home-footnote"><span>{t("运行前选择保存位置 · 计算结果自动保存 · 支持独立查看与分享", "Choose a location before running · Results save automatically · View and share independently")}</span><HelpTip label={t("计算从哪里开始", "Where calculations begin")}>{t("数据库提供热力学数据。系统 species 决定平衡时允许出现什么；初始物质决定实际投入多少。运行前选择结果保存位置，计算和查看结果可在不同页面进行。", "The database provides thermodynamic data. System species define what can exist at equilibrium; initial materials define how much is introduced. Choose a results folder before running. Calculations and results have their own workspaces.")}</HelpTip></div>
-  </div>;
-}
-function RecentHome({
-  recents,
-  onOpen,
-}: {
-  recents: Recent[];
-  onOpen: (p?: string) => void;
-}) {
-  useLanguage();
-  if (!recents.length)
-    return (
-      <p className="home-recent-empty">{t("尚未打开本地数据库。可以直接使用已连接环境中的系统数据库，或打开自己的 .rtdb 文件。", "No local database is open. Use a system database from your connected Reaktoro environment, or open your own .rtdb file.")}</p>
-    );
-  return (
-    <section className="quiet-section">
-      <div className="recent-row">
-        {recents.slice(0, 4).map((x) => (
-          <button key={x.path} onClick={() => onOpen(x.path)}>
-            <Database />
-            <span>
-              <strong>{x.name}</strong>
-              <small>{x.path}</small>
-            </span>
-          </button>
-        ))}
+    <section className="start-work" aria-label={t('模拟','Simulation')}>
+      <div className="start-section">
+        <h2>{t('模拟','Simulation')}</h2>
+        {onHistory&&<button className="text-button" onClick={onHistory}><History size={15}/>{t('模拟历史','Simulation history')}</button>}
+      </div>
+      <div className="start-simulation">
+        {lastSimulation&&<button className="start-resume" onClick={onResumeSimulation||onSimulation}>
+          <FlaskConical size={24}/>
+          <span><small>{running?t('返回当前模拟','Return to simulation'):t('继续上次模拟','Continue last simulation')}</small>
+            <strong title={lastSimulation.name}>{lastSimulation.name}</strong>
+            <small title={lastSimulation.database.path||lastSimulation.database.name}>
+              {lastSimulation.database.name} · {lastSimulation.species_count} species
+            </small>
+          </span><ChevronRight size={18}/>
+        </button>}
+        <div className="start-new">
+          <button className="primary" disabled={running} onClick={onSimulation}><Plus size={17}/>{t('新建模拟','New simulation')}</button>
+          <small title={origin}>{chosen
+            ?<>{!summary||isDefault?t('默认数据库','Default database'):t('当前数据库','Current database')} · {chosen}</>
+            :t('先选择数据库，再定义化学体系。','Choose a database to define the chemical system.')}</small>
+          {summary?.dirty&&<small className="unsaved-note">{t('含未保存的修改','Includes unsaved edits')}</small>}
+        </div>
+      </div>
+      <div className="start-links">
+        <button onClick={onResults}><ChartNoAxesCombined size={18}/>{t('查看与比较结果','View and compare results')}<ChevronRight size={16}/></button>
+        <button onClick={onManage}><Database size={18}/>{t('数据库与 species 管理','Manage databases and species')}<ChevronRight size={16}/></button>
       </div>
     </section>
-  );
+    <div className="start-section"><h2>{t('最近数据库','Recent databases')}</h2>
+      <button className="text-button" onClick={()=>onOpen()}><FolderOpen size={15}/>{t('打开 .rtdb','Open .rtdb')}</button>
+    </div>
+    <RecentHome recents={prefs.recent_databases} current={summary} onContinue={onContinue} onOpen={onOpen}/>
+    </div>
+  </div>;
+}
+function RecentHome({recents,current,onContinue,onOpen}: {
+  recents:Recent[];current:Summary|null;onContinue:()=>void;onOpen:(path?:string)=>void;
+}) {
+  useLanguage();
+  const recent=recents.filter(x=>x.path!==current?.path).slice(0,current?3:4);
+  if(!current&&!recent.length)return <p className="home-recent-empty">{t('尚未打开本地数据库。可从数据库列表选择系统数据库。','No recent files. System databases are available in the database list.')}</p>;
+  return <div className="start-recents">
+    {current&&<button onClick={onContinue} title={current.path||label(current)}>
+      <Database size={16}/><strong>{label(current)}</strong>
+      <small>{t('当前数据库','Current database')} · {current.species_count} species{current.dirty?t(' · 未保存',' · Unsaved'):''}</small>
+      <span>{t('查看 species','Browse species')}</span>
+    </button>}
+    {recent.map(x=><button key={x.path} onClick={()=>onOpen(x.path)} title={x.path}>
+      <Database size={16}/><strong>{x.name}</strong>
+      <small dir="rtl"><bdi>{x.path}</bdi></small><ChevronRight size={14}/>
+    </button>)}
+  </div>;
 }
 
 type LocalDatabaseInfo = {path:string;status:'ready'|'error';species_count?:number;element_count?:number;message?:string};
@@ -1415,7 +1551,7 @@ export function DatabaseLibrary({runtime,catalog,catalogState,recents,defaultDb,
           const count=(value:number|undefined)=>Number.isInteger(value) && Number(value)>=0?value!.toLocaleString():'—';
           const error=translateDatabaseMessage(counts[x.path]?.message || "");
           return <div className="database-list-entry" key={x.path}><button className="database-list-row" onClick={()=>onOpenLocal(x.path)} title={x.path} aria-label={localDatabaseName(x.path)+' · '+(info?.status==='ready'?count(info.species_count)+t(" 个 species · ", " species · ")+count(info.element_count)+t(" 个元素", " elements"):info?.status==='error'?t("数量暂不可用", "Counts unavailable"):t("正在读取数量", "Loading counts"))+t(" · 打开数据库", " · Open database")}>
-            <span className="database-row-name"><span className="database-row-icon"><Database size={20}/></span><span><strong>{localDatabaseName(x.path)}{defaultDb?.kind==='rtdb' && defaultDb.path===x.path && <em>{t("默认", "Default")}</em>}{active?.dirty && <em>{t("未保存", "Unsaved")}</em>}</strong><small title={error || x.path}>{info?.status==='error'?error:x.path.substring(0,x.path.lastIndexOf('/')) || x.path}</small></span></span>
+            <span className="database-row-name"><span className="database-row-icon"><Database size={20}/></span><span><strong><span className="database-filename">{localDatabaseName(x.path)}</span>{defaultDb?.kind==='rtdb' && defaultDb.path===x.path && <em>{t("默认", "Default")}</em>}{active?.dirty && <em>{t("未保存", "Unsaved")}</em>}</strong><small title={error || x.path}>{info?.status==='error'?error:x.path.substring(0,x.path.lastIndexOf('/')) || x.path}</small></span></span>
             <span className="database-row-count">{info?.status==='ready'?count(info.species_count):reading?'…':'—'}</span><span className="database-row-count">{info?.status==='ready'?count(info.element_count):reading?'…':'—'}</span><ChevronRight size={16}/>
           </button></div>;
         }):officials.map(x=><OfficialDbRow key={x.id} entry={x} onOpen={()=>onOpenOfficial(x)}/>)}
@@ -1436,7 +1572,7 @@ function OfficialDbRow({entry,onOpen}:{entry:Catalog;onOpen:()=>void}) {
   const toggle=()=>{setExpanded(!expanded);if(!expanded && !details)void load();};
   return <div className="database-list-entry">
     <div className="system-database-row"><button className="database-list-row" onClick={onOpen} title={entry.embedded_name} aria-label={entry.embedded_name+' · '+entry.species_count.toLocaleString()+t(" 个 species · ", " species · ")+entry.element_count+t(" 个元素 · 打开数据库", " elements · Open database")}>
-      <span className="database-row-name"><span className="database-row-icon"><Database size={20}/></span><span><strong>{entry.embedded_name}</strong><small>{entry.group}</small></span></span>
+      <span className="database-row-name"><span className="database-row-icon"><Database size={20}/></span><span><strong><span className="database-filename">{entry.embedded_name}</span></strong><small>{entry.group}</small></span></span>
       <span className="database-row-count">{entry.species_count.toLocaleString()}</span><span className="database-row-count">{entry.element_count.toLocaleString()}</span><ChevronRight size={16}/>
     </button><button className="database-details-toggle" aria-label={entry.embedded_name+t(" 详情", " details")} aria-expanded={expanded} onClick={toggle} title={expanded?t("收起详情", "Hide details"):t("查看详情", "View details")}><Info size={15}/></button></div>
     {expanded && <div className="database-list-details">{error && <p className="inline-error" role="alert">{translateDatabaseMessage(error)}<button className="text-button" onClick={load}>{t("重试", "Retry")}</button></p>}{loading?<span>{t("正在读取详情…", "Loading details…")}</span>:details?<><div><b>{t("相态分布", "Phase distribution")}</b><span>{Object.entries(details.phase_counts || {}).map(([k,v])=>stateLabel(k)+' '+v).join(' · ') || t("尚无信息", "No information yet")}</span></div><div><b>{t("热力学模型", "Thermodynamic models")}</b><span>{Object.entries(details.model_family_counts || {}).map(([k,v])=>modelLabel(k)+' '+v).join(' · ') || t("尚无信息", "No information yet")}</span></div><div><b>{t("参考文献", "References")}</b><span>{details.references?.length?details.references.length+t(" 条", " entries"):t("尚无参考文献", "No references yet")}</span></div></>:null}</div>}
@@ -1462,21 +1598,26 @@ function Workspace(props: any) {
     runtime,
     menu,
   } = props;
-  const activeFilters=(filters.state!=='All'?1:0)+(filters.model!=='All'?1:0)+filters.elements.length;
+  const lib:SpeciesLibrary=props.lib;
+  const ids:string[]=rows.flatMap((x:Species)=>x.id&&lib.lookup.has(x.id)?[x.id]:[]);
+  const checked=ids.filter(id=>lib.picked.has(id)).length;
+  const activeFilters=Number(!!filters.since||!!filters.until)+Number(!!filters.relation&&filters.relation!=='all')+(filters.state!=='All'?1:0)+(filters.model!=='All'?1:0);
   const tools=<div className="database-commandbar">
-    <button className="breadcrumb" onClick={props.onLibrary} title={t("返回数据库列表", "Return to database list")}><FolderOpen size={15}/><span>{t("数据库列表", "Database list")}</span></button>
+    <button className="breadcrumb" onClick={props.onLibrary} aria-label={t("数据库列表","Database list")} title={t("返回数据库列表", "Return to database list")}><FolderOpen size={15}/><span>{t("数据库列表", "Database list")}</span></button>
     <h1 title={label(summary)}>{label(summary)}</h1>
-    <span className="db-save-state">{summary.read_only?t("只读", "Read-only"):summary.dirty?t("未保存", "Unsaved"):t("已保存", "Saved")}</span>
+    {props.isDefault&&<span className="db-default" title={summary.path||label(summary)}>{t('默认','Default')}</span>}
+    <span className="db-save-state" data-dirty={summary.dirty}>{summary.read_only?t("只读", "Read-only"):summary.dirty?t("未保存", "Unsaved"):t("已保存", "Saved")}</span>
     <HelpTip label={t("数据库信息", "Database information")}>{summary.path || `${summary.provider} · ${summary.embedded_name}`}<br/>{summary.species_count} species · {summary.element_count}{t(" 元素", " Elements")}<br/>{summary.kind==='official'?`Reaktoro ${summary.runtime_version || ''}`:t("文件格式 .rtdb", "File format .rtdb")}</HelpTip>
         <div className="workspace-actions">
-          <button className="secondary" onClick={props.onSimulation} title={t("以当前数据库中的 species 与参数设置模拟", "Set up a simulation with this database's species and parameters")}><FlaskConical/>{t("用于模拟", "Use for simulation")}</button>
+          <button className="primary" onClick={props.onSimulation} title={t("以当前数据库中的 species 与参数设置模拟", "Set up a simulation with this database's species and parameters")}><FlaskConical/>{t("用于模拟", "Use for simulation")}</button>
           {!summary.read_only && (
-            <button className="primary" onClick={props.onNewSpecies}>
+            <button className="secondary" onClick={props.onNewSpecies}>
               <Plus />{t("新建 species", "New species")}</button>
           )}
           {!summary.read_only && (
             <button
               className="secondary"
+              title={props.isDefault?t('保存到默认数据库','Save to default database')+' · '+summary.path:summary.path}
               disabled={!summary.dirty}
               onClick={props.onSave}
             >
@@ -1496,8 +1637,11 @@ function Workspace(props: any) {
         </div>
     </div>;
   const rowIndex=rows.findIndex((x:Species)=>selected?.id && x.id?selected.id===x.id:selected?.name===x.name);
+  useEffect(()=>{
+    if(!props.rowsLoading && rowIndex>=0) grid.current?.querySelector('.species-row.selected')?.scrollIntoView?.({block:'nearest'});
+  },[rowIndex,offset,props.rowsLoading]);
   const navigate=(event:React.KeyboardEvent)=>{
-    if(props.rowsLoading || !rows.length)return;
+    if(props.rowsLoading || !rows.length || (event.target as HTMLElement).closest('.lib-row')&&!(event.target as HTMLElement).closest('.species-row'))return;
     const fromSearch=(event.target as HTMLElement).tagName==='INPUT';
     const key=event.key;
     if(!['ArrowDown','ArrowUp','Home','End','Enter'].includes(key) || (fromSearch && ['Home','End'].includes(key)))return;
@@ -1513,7 +1657,7 @@ function Workspace(props: any) {
       {props.toolbar?createPortal(tools,props.toolbar):tools}
       <div className="workspace-grid" ref={grid} style={{gridTemplateColumns:`minmax(0, ${split}fr) 10px minmax(0, ${100-split}fr)`}}>
         <section className="species-panel panel">
-          <div className="table-toolbar">
+          {!lib.target&&<div className="table-toolbar">
             <label className="search-box">
               <Search />
               <input
@@ -1536,16 +1680,20 @@ function Workspace(props: any) {
                   : "element-filter"
               }
               onClick={props.onPeriodic}
+              title={filters.elements.length?filters.elements.join(' · '):t("元素周期表","Periodic table")}
             >
               <Atom />
-              {filters.elements.length
+              <span>{filters.elements.length
                 ? filters.elements.join(" · ")
-                : t("元素周期表", "Periodic table")}
+                : t("元素周期表", "Periodic table")}</span>
             </button>
-            <button className={'element-filter'+(activeFilters?' active':'')} aria-label={t("筛选 species", "Filter species")} aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)} title={t("相态与模型筛选", "Filter by phase and model")}><SlidersHorizontal size={15}/>{activeFilters>0 && <b>{activeFilters}</b>}</button>
-            <HelpTip label={t("查找 species", "Find species")}>{t("⌘F 定位搜索；支持名称、化学式、原始名称及模型。精确名称和化学式优先，随后是前缀和包含匹配；化学式的元素大小写参与排序。", "⌘F focuses search. Search names, formulas, original names, and models. Exact names and formulas rank first, followed by prefix and partial matches. Element capitalization is considered when ranking formulas.")}<br/>{t("↑↓ 浏览当前页，Enter 查看；Esc 清除搜索。元素周期表筛选包含全部所选元素的 species，可与相态、模型组合。", "Use ↑↓ to browse this page, Enter to view, and Esc to clear search. Periodic-table filters match every selected element and can be combined with phase and model filters.")}</HelpTip>
-          </div>
-          {showFilters && <div className="filter-row">
+            <button className={'element-filter'+(activeFilters?' active':'')} aria-label={t("筛选 species", "Filter species")} aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)} title={t("按相态、模型、依赖关系、状态或日期筛选", "Filter by phase, model, dependency, status or date")}><SlidersHorizontal size={15}/>{activeFilters>0 && <b>{activeFilters}</b>}</button>
+            <HelpTip label={t("查找 species", "Find species")}>{t("⌘F 定位搜索。可组合名称、化学式、别名、模型简称、作者、年份、DOI、来源和标签。精确名称和化学式优先。", "Press ⌘F to search by name, formula, alias, model abbreviation, author, year, DOI, source or tag. Exact names and formulas rank first.")}<br/>{t("↑↓ 浏览当前页，Enter 查看；Esc 清除搜索。元素周期表筛选包含全部所选元素的 species，可与相态、模型组合。", "Use ↑↓ to browse this page, Enter to view, and Esc to clear search. Periodic-table filters match every selected element and can be combined with phase and model filters.")}</HelpTip>
+          </div>}
+          <LibraryTools key={summary.handle_id} onBatch={summary.read_only?undefined:()=>props.onMaintain({kind:'bulk'})} lib={lib} handleId={summary.handle_id} tp={tp} query={query} filters={filters}
+            onQuery={props.onQuery} onFilters={props.onFilters} onReset={()=>{props.onQuery('');props.onFilters(cleanFilters());lib.setActive('');}}
+            onShowFilters={()=>setShowFilters(true)} onValidate={props.onValidate} onShare={summary.read_only||!runtime.available?undefined:props.onShare}/>
+          {!lib.target && showFilters && <div className="filter-row">
             <select aria-label={t("筛选相态", "Filter by phase")}
               value={filters.state}
               onChange={(e) =>
@@ -1564,18 +1712,30 @@ function Workspace(props: any) {
               <option value="All">{t("全部模型", "All models")}</option>
               {(props.facets.models || []).map((model:string) => <option key={model} value={model}>{modelLabel(model)}</option>)}
             </select>
-            {activeFilters>0 && <button className="clear-filter" onClick={()=>props.onFilters({state:'All',model:'All',elements:[]})}>{t("清空筛选", "Clear filters")}</button>}
+            <MoreFilters filters={filters} change={props.onFilters} local={!summary.read_only}/>
+            {activeFilters>0 && !!(query.trim() || lib.active || lib.selected.length) && <button className="clear-filter" onClick={()=>props.onFilters(cleanFilters())}>{t("清空筛选", "Clear filters")}</button>}
           </div>}
-          <div className="table-header">
+          <div className="lib-row lib-head">
+            <input type="checkbox" aria-label={t('勾选本页','Check this page')} disabled={!ids.length||props.rowsLoading||lib.loading}
+              checked={!!ids.length&&checked===ids.length} ref={el=>{if(el)el.indeterminate=checked>0&&checked<ids.length;}}
+              onChange={e=>lib.choose(ids,e.target.checked)}/>
+            <Star size={13} aria-hidden="true"/>
+            <div className="table-header">
             <span>{t("名称", "Name")}</span>
             <span>{t("化学式", "Formula")}</span>
             <span>{t("相态", "Phase")}</span>
             <span>{t("模型", "Model")}</span>
-          </div>
+          </div></div>
           <div className="species-scroll" aria-label={t("species 列表", "Species list")} aria-busy={props.rowsLoading} onKeyDown={navigate}>
-            {rows.map((x: Species) => (
+            {rows.map((x: Species) => {
+              const id=x.id||'',star=lib.groups[0].ids.includes(id),locked=lib.loading||props.rowsLoading||!lib.lookup.has(id);
+              return <div key={id||x.name} className="lib-row">
+                <input type="checkbox" aria-label={t('勾选 ','Check ')+x.name} checked={lib.picked.has(id)} disabled={locked} onChange={e=>lib.choose([id],e.target.checked)}/>
+                <button className="lib-star" aria-pressed={star} aria-label={t("收藏 ","Favorite ")+x.name}
+                  disabled={locked||!lib.available} onClick={()=>lib.editMembers('favorites',[id],!star)}>
+                  <Star size={14} fill={star?'currentColor':'none'}/>
+                </button>
               <button
-                key={`${x.id || x.name}-${x.fingerprint}`}
                 disabled={props.rowsLoading}
                 aria-pressed={selected?.id && x.id?selected.id===x.id:selected?.name===x.name}
                 className={`species-row ${(selected?.id && x.id ? selected.id === x.id : selected?.name === x.name) ? "selected" : ""}`}
@@ -1585,8 +1745,8 @@ function Workspace(props: any) {
                 <ChemicalFormula value={x.formula} />
                 <span title={x.state}>{stateLabel(x.state)}</span>
                 <span title={modelLabel(x.model)}>{modelLabel(x.model,true)}</span>
-              </button>
-            ))}
+              </button></div>;
+            })}
             {!rows.length && (props.rowsError ? <div className="database-read-state" role="alert"><Info size={22}/><strong>{t("species 列表未能更新", "Could not update the species list")}</strong><p>{props.rowsError}</p><button className="secondary" onClick={props.onRetryRows}>{t("重新读取 species", "Reload species")}</button></div> :
               <div className="empty-list" role={props.rowsLoading?'status':undefined}>{props.rowsLoading ? t("正在读取 species…", "Loading species…") : summary.species_count ? t("没有符合条件的 species，请调整搜索或筛选。", "No species match. Adjust the search or filters.") : t("数据库还没有 species，点击“新建 species”开始。", "This database has no species yet. Choose “New species” to begin.")}</div>
             )}
@@ -1613,7 +1773,7 @@ function Workspace(props: any) {
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={e => { if(e.currentTarget.hasPointerCapture(e.pointerId) && grid.current) {const rect=grid.current.getBoundingClientRect(); setSplit(Math.max(32,Math.min(65,100*(e.clientX-rect.left)/rect.width)));} }}
           onPointerUp={e => { e.currentTarget.releasePointerCapture(e.pointerId); }} />
-        <Inspector
+        <Inspector key={summary.handle_id} lib={lib}
           {...{ summary, selected, details, tp, evaluation, runtime }}
           busy={props.busy}
           detailsError={props.detailsError}
@@ -1622,6 +1782,7 @@ function Workspace(props: any) {
           onTp={props.onTp}
           onEvaluate={props.onEvaluate}
           onEdit={() => props.onEditSpecies()}
+          onMaintain={props.onMaintain}
         />
       </div>
     </div>
@@ -1639,11 +1800,14 @@ function ActionMenu(p: any) {
       ) : (
         <>
           <button onClick={p.onCompose}>{t("从 Reaktoro 系统数据库添加", "Add from a Reaktoro system database")}</button>
-          <button onClick={p.onImport}>{t("从 YAML / .rtdb / 文件夹添加", "Add from YAML / .rtdb / folder")}</button>
+          <button onClick={p.onImport}>{t("从 YAML 或文件夹添加", "Add from YAML or a folder")}</button>
+          <button onClick={()=>p.onMaintain({kind:'merge'})}>{t("比较与合并数据库", "Compare and merge databases")}</button>
+          <button onClick={()=>p.onMaintain({kind:'references'})}>{t("管理参考文献", "Manage references")}</button>
+          {p.lib?.selected.length>0 && <button onClick={()=>p.onMaintain({kind:'bulk'})}>{t("批量编辑","Edit selected")} · {p.lib.selected.length}</button>}
           <button onClick={p.onSaveAs}>{t("另存为 .rtdb…", "Save as .rtdb…")}</button>
           <button onClick={p.onVersions}><History size={15}/>{t("历史版本", "Version history")}</button>
-          {p.selected && (
-            <button className="danger" onClick={p.onDeleteSpecies}>
+          {p.selected && !p.lib?.picked.size && (
+            <button className="danger" onClick={p.onDeleteSpecies} title={p.selected.name}>
               <Trash2 />{t("删除所选 species", "Delete selected species")}</button>
           )}
         </>
@@ -1680,10 +1844,28 @@ const fieldNames = (): Record<string, string> => ({
   external_reactants:t("参考 species 数据", "Reference species data"), coefficient:t("计量系数", "Stoichiometric coefficient"), source:t("来源", "Provenance"), reference:t("参数参考文献", "Parameter references"), resolution:t("赋值方式", "Assignment method"), is_default:t("是否采用源库默认规则", "Uses the source database's default rule"), reason:t("说明", "Description"), usage:t("适用说明", "Scope of use"), original_assignment:t("修改前的原始赋值", "Original assignment before editing"), source_entry:t("源参数条目", "Source parameter entry"), source_file:t("来源文件", "Source file"), source_index:t("原始记录位置", "Original record location"), source_code:t("源记录编号", "Source record ID"), source_sha256:t("源文件校验值", "Source file checksum"), record_fingerprint:t("源记录校验值", "Source record checksum"), mapping_fingerprint:t("映射校验值", "Mapping checksum"), aliases:t("原始别名", "Original aliases"), raw_name:t("原始名称", "Original name"), conversion:t("数据版本", "Data version"),
   type:t("模型类型", "Model type"), native_type:t("热力学模型", "Thermodynamic models"), parameters:t("模型参数", "Model parameters"), parameters_yaml:t("原始模型参数", "Original model parameters"), runtime_version:t("Reaktoro 版本", "Reaktoro version"), provider:t("提供者", "Provider"), group:t("数据库类型", "Database type"), database:t("数据库", "Database"), source_path:t("来源路径", "Source path"), reactants:t("反应物及系数", "Reactants and coefficients"), equation:t("反应式", "Reaction equation"), model_parameters_yaml:t("反应模型参数", "Reaction model parameters"), temperature_K:t("温度范围 (K)", "Temperature range (K)"), pressure_Pa:t("压力范围 (Pa)", "Pressure range (Pa)"), ion_size_angstrom:t("离子尺寸 aᵢ (Å)", "Ion size aᵢ (Å)"), calibration:t("平衡常数拟合", "Equilibrium constant fit"), version:t("版本", "Version"), unit:t("单位", "Units"),
 });
-const stateLabel = (value:string) => ({Aqueous:t("水溶液", "Aqueous"),Gas:t("气相", "Gas"),Liquid:t("液相", "Liquid"),Solid:t("固相", "Solid"),CrystallineSolid:t("晶体固相", "Crystalline solid"),IonExchange:t("离子交换", "Ion exchange"),Adsorbed:t("吸附态", "Adsorbed"),Unknown:t("未指定", "Unspecified")}[value] || value || "—");
-const modelLabel=(value:string,short=false)=>({"extended-maier-kelley":short?'EMK':'Extended Maier–Kelley',"modified-ryzhenko-bryzgalin":short?'MRB':'Modified Ryzhenko–Bryzgalin',"akinfiev-diamond":short?'AD':'Akinfiev–Diamond',"reaktoro-native":t("Reaktoro 数据", "Reaktoro data"),"converted-standard-state":t("数据库热力学模型", "Database thermodynamic model"),"HollandPowell":'Holland–Powell',"WaterHKF":t("HKF（水）", "HKF (water)"),"PhreeqcLgK":'PHREEQC log K',"StandardThermoModel":t("数据库标准态", "Database standard state"),"VantHoff":'van’t Hoff',"ReactionStandardThermoModel":t("反应标准态模型", "Reaction standard-state model")}[value] || (value ? translateModelMessage(value) : "") || t("未提供", "Not provided"));
+type LinkGroup = {direct:string[];indirect:string[]};
+function SpeciesLinks({links,lib}:{lib:SpeciesLibrary;links?:{requires:LinkGroup;used_by:LinkGroup}}) {
+  useLanguage();
+  if(!links)return <p className="empty-note">{t("无法确定引用关系。", "Dependencies are unavailable.")}</p>;
+  const groups:[string,LinkGroup][]=[
+    [t("计算此 species 需要", "Required to calculate this species"),links.requires],
+    [t("使用此 species 的记录", "Records that use this species"),links.used_by],
+  ];
+  return <div className="record-links">
+    <p>{t("这里显示热力学定义的引用。参与平衡的 species 在模拟中单独选择。","These links describe thermodynamic definitions. Choose equilibrium species separately in the simulation.")}</p>
+    {groups.map(([label,group])=><section key={label}>
+      <h3>{label}<span>{group.direct.length+group.indirect.length}</span></h3>
+      {!group.direct.length&&!group.indirect.length&&<p>{t("无", "None")}</p>}
+      {(['direct','indirect'] as const).map(kind=>group[kind].length>0&&<details key={kind} open={kind==='direct'&&group.direct.length<=15}>
+        <summary>{kind==='direct'?t("直接引用","Direct"):t("间接引用","Indirect")} · {group[kind].length}</summary>
+        <ul>{group[kind].map(name=><li key={name}>{lib.byName.get(name)?<button className="lib-link" onClick={()=>lib.go(name)}>{name}</button>:name}</li>)}</ul>
+      </details>)}
+    </section>)}
+  </div>;
+}
 function Inspector({
-  summary,
+  summary,lib,
   selected,
   details,
   tp,
@@ -1691,13 +1873,18 @@ function Inspector({
   runtime,
   onTp,
   onEvaluate,
-  onEdit,
+  onEdit, onMaintain,
   busy,
   validation,detailsError,onRetryDetails,
 }: any) {
   useLanguage();
   const [tab, setTab] = useState("overview");
-  useEffect(() => setTab("overview"), [selected?.id, selected?.name]);
+  const [curves,setCurves]=useState(false);
+  const reaction = Boolean(details?.reaction && (Object.keys(details.reaction.reactants || {}).length ||
+    details.reaction.equation || details.reaction.external_reactants?.length || details.model?.auxiliary_reactants?.length));
+  useEffect(() => {
+    if(details && tab==="reaction" && !reaction) setTab("overview");
+  }, [details, reaction, tab]);
   if (!selected)
     return (
       <section className="inspector panel empty-inspector">
@@ -1705,12 +1892,12 @@ function Inspector({
         <p>{t("选择 species，查看热力学性质与数据来源。", "Select a species to inspect its thermodynamic properties and data sources.")}</p>
       </section>
     );
-  const reaction = details?.reaction && Object.keys(details.reaction).length;
   const tabs = [
     ["overview", t("概览", "Overview")],
     ["model", t("模型与参数", "Model and parameters")],
-    ...(reaction ? [["reaction", t("形成反应", "Formation reaction")]] : []),
+    ...(reaction || (!details && tab==="reaction") ? [["reaction", t("形成反应", "Formation reaction")]] : []),
     ["source", t("来源与参考文献", "Sources and references")],
+    ["links", t("依赖关系", "Dependencies")],
     ...(!summary.read_only ? [["validation", t("验证", "Validation")]] : []),
   ];
   return (
@@ -1725,7 +1912,7 @@ function Inspector({
           </div>
         </div>
         {!summary.read_only && (
-          <button className="secondary" disabled={!details} onClick={onEdit}>
+          <button className="secondary" disabled={!details || busy} onClick={onEdit}>
             <Pencil />{t("编辑", "Edit")}</button>
         )}
       </div>
@@ -1734,9 +1921,10 @@ function Inspector({
           <button
             className={tab === id ? "active" : ""}
             key={id}
+            aria-label={name} aria-pressed={tab===id}
             onClick={() => setTab(id)}
           >
-            {name}
+            {id==="model"?t("模型与参数","Parameters"):id==="source"?t("来源与参考文献","Sources"):id==="reaction"?t("形成反应","Reaction"):name}
           </button>
         ))}
       </div>
@@ -1744,17 +1932,22 @@ function Inspector({
         {!details ? <div className="database-read-state" role={detailsError?'alert':'status'}>{detailsError?<><Info size={22}/><strong>{t("详情暂时无法显示", "Details are unavailable")}</strong><p>{translateDatabaseMessage(detailsError)}</p><button className="secondary" onClick={onRetryDetails}>{t("重新读取详情", "Reload details")}</button></>:<><RefreshCw size={20}/><p>{t("正在读取 ", "Loading ")}{selected.name}{t(" 的参数与来源…", " parameters and sources…")}</p></>}</div> : <>
         {tab === "overview" && (
           <>
+            <SpeciesAlternatives key={selected.id} lib={lib} id={selected.id} tp={tp} handleId={summary.handle_id}/>
             <CardRows
               data={{
-                name: details?.name,
-                formula: details?.formula,
                 composition: details?.composition,
-                state: stateLabel(details?.state),
                 charge: details?.charge,
                 molar_mass_kg_mol: details?.molar_mass_kg_mol,
               }}
             />
-            <h3 className="section-caption">{t("指定温压计算", "Evaluate at temperature and pressure")}</h3>
+            {lib.lookup.get(selected.id)?.unavailable&&<p className="lib-impact">{t("模拟不可用","Unavailable in simulations")} · {translateMessage(lib.lookup.get(selected.id).unavailable)}</p>}
+            <div className="research-heading">
+              <h3 className="section-caption">{t("标准热力学性质","Standard properties")}</h3>
+              <button className="secondary" disabled={!details||selected.disabled||busy} onClick={()=>setCurves(true)}>{t("性质曲线","Property curves")}</button>
+            </div>
+            {curves&&createPortal(<Modal title={t("性质曲线","Property curves")+' · '+selected.name} wide onClose={()=>setCurves(false)}>
+              <PropertyCurves key={selected.id} handleId={summary.handle_id} initial={tp} selected={[selected]}/>
+            </Modal>,document.body)}
             <TrialConditions value={tp} onChange={onTp}/>
             <button
               className="primary full-button"
@@ -1769,7 +1962,7 @@ function Inspector({
         {tab === "model" && (
           <>
             <CardRows
-              data={{ model: modelLabel(details?.model_definition?.label || details?.model?.native_type || details?.model?.type), ...(details?.model?.runtime_version ? {runtime_version:details.model.runtime_version} : {}), valid_tp: details?.valid_tp }}
+              data={{ model: modelLabel(details.model?.native_type==="Reaktoro native" ? details.model_definition?.label : details.model?.native_type || details.model_definition?.label || details.model?.type), ...(details?.model?.runtime_version ? {runtime_version:details.model.runtime_version} : {}), valid_tp: details?.valid_tp }}
             />
             <ModelParameterTable value={details?.model_parameters || details?.model?.parameters} definition={details?.model_definition} />
             {!details?.model_parameters && !details?.model?.parameters && details?.model?.parameters_yaml && <details className="raw-model-parameters"><summary>{t("查看源模型参数", "View source model parameters")}</summary><pre>{details.model.parameters_yaml}</pre></details>}
@@ -1786,22 +1979,36 @@ function Inspector({
         {tab === "reaction" && (
           <CardRows
             data={{
-              reaction: details?.reaction,
-              dependencies: details?.dependencies,
+              reaction: details.reaction?.reactants || details.reaction?.equation,
+              ...(details.reaction?.external_reactants?.length ? {external_reactants: details.reaction.external_reactants} : {}),
+              dependencies: details.dependencies,
             }}
           />
         )}
         {tab === "source" && (
           <>
-            <CardRows
-              data={{
-                provenance: details?.provenance,
-              }}
-            />
-            <ReferenceList references={details?.references} />
+            <dl className="species-source">
+              <div><dt>{t("数据来源", "Data source")}</dt><dd>{sourceText(details.provenance)}</dd></div>
+              {!summary.read_only && <>
+                <div><dt>{t("入库日期", "Date added")}</dt><dd>{localDate(details.species_dates?.entered)}
+                  {details.species_dates?.batch && <small>{t("批量导入", "Batch import")}</small>}
+                </dd></div>
+                <div><dt>{t("最近修改日期", "Last modified")}</dt><dd>{localDate(details.species_dates?.modified)}</dd></div>
+              </>}
+            </dl>
+            {!summary.read_only && <div className="record-tools">
+              <button className="lib-link" onClick={()=>onMaintain({kind:'history',id:selected.id,name:selected.name})}><History/>{t('查看修改历史','Record history')}</button>
+              <button className="lib-link" onClick={()=>onMaintain({kind:'references',id:selected.id,name:selected.name})}>{t('管理参考文献','Manage references')}</button>
+            </div>}
+            <h3 className="section-caption">{t("参考文献", "References")}</h3>
+            <ReferenceList references={details.display_references ?? details.references} />
           </>
         )}
-        {tab === "validation" && (
+        {tab === "links" && <>
+          <RecordUsage key={`usage-${selected.id}`} handleId={summary.handle_id} name={selected.name}/>
+          <SpeciesLinks lib={lib} key={`links-${selected.id}`} links={details.links} />
+        </>}
+        {tab === "validation" && (lib.index||lib.error?<SpeciesChecks lib={lib} species={selected}/>:
           <p className="empty-note">
             {validation ? t(`最近验证：${validation.status === "valid" ? "通过" : `${validation.issues.length} 项待检查`}。使用“操作 → 验证数据库”查看完整报告。`, `Last validation: ${validation.status === "valid" ? "passed" : `${validation.issues.length} items need review`}. See the full report under Actions → Validate database.`) : t("尚未执行验证。使用“操作 → 验证数据库”检查模型参数、形成反应和引用 species。草稿不参与计算或正式导出。", "Not yet validated. Use Actions → Validate database to check model parameters, formation reactions, and referenced species. Drafts are excluded from calculations and final exports.")}
           </p>
@@ -1876,17 +2083,6 @@ function Value({ value }: { value: unknown }) {
   if(typeof value==='number')return <ReadableNumber value={value}/>;
   return <strong>{typeof value==='boolean'?(value?t("是", "Yes"):t("否", "No")):String(value)}</strong>;
 }
-const thermoNames: Record<string, string> = {
-  G0: "G°",
-  H0: "H°",
-  S0: "S°",
-  Cp0: "Cₚ°",
-  V0: "V°",
-  VP0: "(∂V°/∂P)ₜ",
-  VT0: "(∂V°/∂T)ₚ",
-  logK: "log K",
-  reaction_G0: "ΔᵣG°",
-};
 function ThermoResults({ report }: { report: any }) {
   useLanguage();
   return (
@@ -1901,19 +2097,18 @@ function ThermoResults({ report }: { report: any }) {
     </div>
   );
 }
-function ReferenceList({ references }: { references: any[] }) {
-  useLanguage();
-  if (!references?.length)
-    return (
-      <p className="empty-note">{t("尚无参考文献。可查阅该数据库的说明文件或原始文献。", "No references yet. Consult the database documentation or original publications.")}</p>
-    );
-  return (
-    <div className="reference-list">
-      {references.map((x, i) => (
-        <article key={i}>{referenceText(x)}</article>
-      ))}
-    </div>
-  );
+function localDate(stamp?:string) {
+  if(!stamp) return "";
+  const date = new Date(stamp);
+  if(!Number.isFinite(date.getTime())) return "";
+  if(/^\d{4}-\d{2}-\d{2}$/.test(stamp)) return stamp;
+  return [date.getFullYear(), date.getMonth()+1, date.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
+}
+
+function dissociationEquation(name:string, terms:[string,number][]) {
+  const side=(sign:number)=>terms.filter(([,n])=>sign*n>0).map(([species,n])=>
+    (Math.abs(n)===1?"":Math.abs(n)+" ")+species);
+  return [name,...side(-1)].join(" + ")+" ⇌ "+side(1).join(" + ");
 }
 
 function SettingsPage({
@@ -1949,6 +2144,7 @@ function SettingsPage({
           {tabs.map(([id, name]) => (
             <button
               className={settingsTab === id ? "active" : ""}
+              aria-current={settingsTab === id ? "page" : undefined}
               onClick={() => onTab(id)}
               key={id}
             >
@@ -1960,36 +2156,44 @@ function SettingsPage({
           <h2>{tabs.find((x) => x[0] === settingsTab)?.[1]}</h2>
           {settingsTab === "general" && (
             <>
-              <Setting
-                title={t("界面语言", "Interface language")}
-                copy={t("切换菜单、表单与帮助的语言，当前输入保持不变。", "Choose the language for menus, forms, and help. Your current entries are preserved.")}
-              >
-                <select aria-label={t("界面语言", "Interface language")} value={prefs.language} onChange={e=>onPrefs({...prefs,language:e.target.value})}><option value="zh-CN">简体中文</option><option value="en">English</option></select>
+              <Setting title={t("界面语言", "Interface language")}>
+                <select aria-label={t("界面语言", "Interface language")} value={prefs.language} onChange={e=>onPrefs({...prefs,language:e.target.value})}>
+                  <option value="zh-CN">简体中文</option>
+                  <option value="en">English</option>
+                </select>
               </Setting>
-              <Setting title={t("自动保存模拟", "Save simulations automatically")} copy={t("关闭后手动保存；切换数据库、模拟或退出时询问如何处理未保存内容。", "When disabled, save manually. When switching databases or simulations, or quitting, you will be asked how to handle unsaved changes.")}><input type="checkbox" aria-label={t("自动保存模拟", "Save simulations automatically")} checked={prefs.auto_save_simulations!==false} onChange={e=>onPrefs({...prefs,auto_save_simulations:e.target.checked})}/></Setting>
-              <Setting title={t("编辑与快捷键", "Editing and keyboard shortcuts")} copy={t("模拟支持撤销、重做和恢复到上次保存；具体参数与图表偏好在对应页面设置。", "Simulations support undo, redo, and restoring the last saved state. Parameter and chart options are available in their workspaces.")}><span className="setting-value">{t("⌘ / Ctrl + S 保存", "⌘ / Ctrl + S Save")}<br/>{t("⌘ / Ctrl + Z 撤销", "⌘ / Ctrl + Z Undo")}<br/>{t("⇧ + ⌘ / Ctrl + Z 重做", "⇧ + ⌘ / Ctrl + Z Redo")}</span></Setting>
-              <Setting title={t("主题", "Appearance")} copy={t("立即生效并在重启后保持。", "Applies immediately and is remembered after restarting.")}>
-                <select aria-label={t("主题", "Appearance")}
-                  value={prefs.theme}
-                  onChange={(e) => onPrefs({ ...prefs, theme: e.target.value })}
-                >
+              <Setting title={t("主题", "Appearance")}>
+                <select aria-label={t("主题", "Appearance")} value={prefs.theme}
+                  onChange={e=>onPrefs({...prefs,theme:e.target.value})}>
                   <option value="system">{t("跟随系统", "Follow system")}</option>
                   <option value="light">{t("浅色", "Light")}</option>
                   <option value="dark">{t("深色", "Dark")}</option>
                 </select>
               </Setting>
-              <Setting title={t("界面密度", "Interface density")} copy={t("控制列表与表单间距。", "Adjust spacing in lists and forms.")}>
-                <select aria-label={t("界面密度", "Interface density")}
-                  value={prefs.density}
-                  onChange={(e) =>
-                    onPrefs({ ...prefs, density: e.target.value })
-                  }
-                >
+              <Setting title={t("界面密度", "Interface density")}>
+                <select aria-label={t("界面密度", "Interface density")} value={prefs.density}
+                  onChange={e=>onPrefs({...prefs,density:e.target.value})}>
                   <option value="comfortable">{t("舒适", "Comfortable")}</option>
                   <option value="compact">{t("紧凑", "Compact")}</option>
                 </select>
               </Setting>
-              <Setting title={t("启动时打开", "Open at startup")} copy={t("下次启动生效；继续上次模拟会恢复其数据库、参数和代码。", "Applies next time the app starts. Continuing the last simulation restores its database, parameters, and code.")}><select aria-label={t("启动时打开", "Open at startup")} value={prefs.startup} onChange={e=>onPrefs({...prefs,startup:e.target.value})}><option value="home">{t("主页", "Home")}</option><option value="databases">{t("数据库", "Database")}</option><option value="simulation">{t("上次模拟", "Last simulation")}</option><option value="results">{t("结果", "Results")}</option></select></Setting>
+              <Setting title={t("启动时打开", "Open at startup")}
+                copy={prefs.startup==='simulation'?t("恢复上次模拟的数据库、参数和代码。", "Restore the database, parameters and code from the last simulation."):undefined}>
+                <select aria-label={t("启动时打开", "Open at startup")} value={prefs.startup} onChange={e=>onPrefs({...prefs,startup:e.target.value})}>
+                  <option value="home">{t("主页", "Home")}</option>
+                  <option value="databases">{t("数据库", "Database")}</option>
+                  <option value="simulation">{t("上次模拟", "Last simulation")}</option>
+                  <option value="results">{t("结果", "Results")}</option>
+                </select>
+              </Setting>
+              <Setting title={t("自动保存模拟", "Save simulations automatically")}
+                copy={prefs.auto_save_simulations===false?t("切换数据库、模拟或退出时，会询问如何处理未保存的修改。","You’ll be asked about unsaved changes when you switch databases or simulations, or quit."):undefined}>
+                <input type="checkbox" aria-label={t("自动保存模拟", "Save simulations automatically")}
+                  checked={prefs.auto_save_simulations!==false} onChange={e=>onPrefs({...prefs,auto_save_simulations:e.target.checked})}/>
+              </Setting>
+              <Setting title={t("编辑与快捷键", "Editing and keyboard shortcuts")}>
+                <span className="setting-value">{t("⌘ / Ctrl + S 保存", "⌘ / Ctrl + S Save")}<br/>{t("⌘ / Ctrl + Z 撤销", "⌘ / Ctrl + Z Undo")}<br/>{t("⇧ + ⌘ / Ctrl + Z 重做", "⇧ + ⌘ / Ctrl + Z Redo")}</span>
+              </Setting>
             </>
           )}
           {settingsTab === "database" && (
@@ -2002,7 +2206,7 @@ function SettingsPage({
                     : t("尚未设置", "Not set")
                 }
               >
-                <div className="settings-default-db"><select aria-label={t("默认数据库", "Default database")} value={prefs.default_database?JSON.stringify(prefs.default_database):""} onChange={e=>onPrefs({...prefs,default_database:e.target.value?JSON.parse(e.target.value):undefined})}><option value="">{t("未设置", "Not set")}</option>{prefs.default_database&&<option value={JSON.stringify(prefs.default_database)}>{prefs.default_database.kind==="rtdb"?localDatabaseName(prefs.default_database.path):prefs.default_database.name}{t("（当前默认）", " (current default)")}</option>}<optgroup label={t("我的数据库", "My databases")}>{prefs.recent_databases.map((r:Recent)=><option key={r.path} value={JSON.stringify({kind:"rtdb",path:r.path})}>{r.name}</option>)}</optgroup><optgroup label={t("系统数据库", "System databases")}>{catalog.map((r:Catalog)=><option key={r.id} value={JSON.stringify({kind:"official",group:r.group,name:r.embedded_name})}>{r.embedded_name}</option>)}</optgroup></select><div className="button-row"><button className="secondary" disabled={!summary} onClick={onSetDefault}>{t("使用当前数据库", "Use current database")}</button><button className="secondary" onClick={onChooseDefaultFile}>{t("选择文件…", "Choose file…")}</button></div></div>
+                <div className="settings-default-db"><select aria-label={t("默认数据库", "Default database")} value={prefs.default_database?JSON.stringify(prefs.default_database):""} onChange={e=>onPrefs({...prefs,default_database:e.target.value?JSON.parse(e.target.value):undefined})}><option value="">{t("未设置", "Not set")}</option>{prefs.default_database&&<option value={JSON.stringify(prefs.default_database)}>{prefs.default_database.kind==="rtdb"?localDatabaseName(prefs.default_database.path):prefs.default_database.name}{t("（当前默认）", " (current default)")}</option>}<optgroup label={t("我的数据库", "My databases")}>{prefs.recent_databases.map((r:Recent)=><option key={r.path} value={JSON.stringify({kind:"rtdb",path:r.path})}>{r.name}</option>)}</optgroup><optgroup label={t("系统数据库", "System databases")}>{catalog.map((r:Catalog)=><option key={r.id} value={JSON.stringify({kind:"official",group:r.group,name:r.embedded_name})}>{r.embedded_name}</option>)}</optgroup></select><div className="button-row"><button className="secondary" disabled={!summary} onClick={onSetDefault}>{t("使用当前数据库", "Use current database")}</button><button className="secondary" onClick={onChooseDefaultFile}>{t("选择文件…", "Choose file…")}</button>
                 <button
                   className="text-button"
                   disabled={!prefs.default_database}
@@ -2012,6 +2216,7 @@ function SettingsPage({
                     onPrefs(n);
                   }}
                 >{t("清除", "Clear")}</button>
+                </div></div>
               </Setting>
               <Setting
                 title={t("最近数据库", "Recent databases")}
@@ -2060,17 +2265,17 @@ function Setting({
   children,
 }: {
   title: string;
-  copy: string;
+  copy?: string;
   children: React.ReactNode;
 }) {
   useLanguage();
   return (
     <div className="setting-row">
       <div>
-        <strong>{title}</strong>
-        <span>{copy}</span>
+        <h3>{title}</h3>
+        {copy&&<p>{copy}</p>}
       </div>
-      {children}
+      <div className="setting-control">{children}</div>
     </div>
   );
 }
@@ -2107,54 +2312,6 @@ function useOperation() {
   return {busy,error,run};
 }
 
-function Modal({
-  title,
-  onClose,
-  wide = false,
-  children,
-  busy = false,
-  error = "",
-}: {
-  title: string;
-  onClose: () => void;
-  wide?: boolean;
-  children: React.ReactNode;
-  busy?: boolean;
-  error?: string;
-}) {
-  useLanguage();
-  const modal = useRef<HTMLDivElement>(null);
-  const latestClose = useRef(onClose); latestClose.current = onClose;
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    modal.current?.focus();
-    return () => previous?.focus();
-  }, []);
-  useEffect(()=>{if(error){const target=modal.current?.querySelector<HTMLElement>('[role="alert"]');target?.scrollIntoView?.({block:'nearest'});target?.focus();}},[error]);
-  return (
-    <div className="modal-backdrop">
-      <div ref={modal} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`modal panel ${wide ? "wide" : ""}`} onKeyDown={e => {
-        if(e.key === "Escape" && !busy) { e.stopPropagation(); latestClose.current(); }
-        if(e.key === "Tab") {
-          const focusable = [...(modal.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]') || [])];
-          const first = focusable[0], last = focusable[focusable.length-1];
-          if(e.shiftKey && (document.activeElement === first || document.activeElement === modal.current)) { e.preventDefault(); last?.focus(); }
-          else if(!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
-        }
-      }}>
-        <header>
-          <h2>{title}</h2>
-          <button disabled={busy} aria-label={t("关闭对话框", "Close dialog")} onClick={onClose}>
-            <X />
-          </button>
-        </header>
-        {error && <p className="inline-error" role="alert" tabIndex={-1}>{translateDatabaseMessage(error)}</p>}
-        <fieldset className="modal-fields" disabled={busy}>{children}</fieldset>
-        {busy && <p className="modal-copy" role="status">{t("正在处理，请稍候…", "Working, please wait…")}</p>}
-      </div>
-    </div>
-  );
-}
 export function NewDatabase({
   defaultDirectory,
   onClose,
@@ -2238,30 +2395,16 @@ function generatedFormula(composition: Record<string, number>, charge: number) {
   return `${base}${charge > 0 ? "+" : "-"}${magnitude}`;
 }
 
-function referenceText(reference: any) {
-  if(typeof reference==="string")return reference;
-  if (reference?.raw) return String(reference.raw);
-  return [
-    reference?.authors,
-    reference?.year,
-    reference?.title,
-    reference?.journal,
-    reference?.volume,
-    reference?.pages,
-    reference?.doi,
-  ]
-    .filter(Boolean)
-    .join(". ");
-}
-
 export function SpeciesEditor({
   handleId,
+  defaultPath,
   existing,
   onClose,
   onSaved,
   registerExit,
   onExit,
 }: {
+  defaultPath?:string;
   registerExit?:(request:(()=>void)|null)=>void;
   onExit?:()=>void;
   handleId: string;
@@ -2338,8 +2481,9 @@ export function SpeciesEditor({
   const [mrbMode, setMrbMode] = useState<"parameters" | "fit">(
     existingCalibration?.mode === "fit" ? "fit" : "parameters",
   );
-  const [mrbValueKind, setMrbValueKind] = useState<"pK" | "logK">(
-    existingCalibration?.value_kind === "logK" ? "logK" : "pK",
+  type MrbQuantity = "pK" | "logK" | "lnK";
+  const [mrbValueKind, setMrbValueKind] = useState<MrbQuantity>(
+    ["logK","lnK"].includes(existingCalibration?.value_kind) ? existingCalibration.value_kind : "pK",
   );
   const [mrbRows, setMrbRows] = useState<MrbFitRow[]>(
     existingCalibration?.input_rows?.length
@@ -2351,20 +2495,31 @@ export function SpeciesEditor({
         ],
   );
   const [mrbFitReport, setMrbFitReport] = useState<any>(
-    existingCalibration?.report || null,
+    existingCalibration?.mode==="fit" ? existingCalibration?.report || null : null,
   );
   const modelType = value.model?.type || "extended-maier-kelley";
   const model = definitions.find((item) => item.id === modelType);
-  const thermoLocked = modelType === "reaktoro-native" || modelType === "converted-standard-state";
+  type EditableParameter = {name:string;label:string;unit:string;value:number};
+  const editable:EditableParameter[]=existing?.editable_parameters || [];
+  const nativeEquation=modelType==="reaktoro-native" && editable[0]?.name.includes(" / ") ? editable[0].name.split(" / ")[0] : undefined;
+  const [edits,setEdits]=useState<Record<string,string>>({});
+  const fixedIdentity = modelType === "reaktoro-native" || modelType === "converted-standard-state";
+  const convertedMrb = modelType==="converted-standard-state" && value.model?.kind==="mrb" && editable.length===3;
+  const isMrb = convertedMrb || modelType==="modified-ryzhenko-bryzgalin";
+  const mrbFields = [{name:"pK0",label:"pK₀",unit:"1"},{name:"Azz",label:"Azz",unit:"1"},{name:"Bzz",label:"Bzz",unit:"K"}];
   const selectedElements = Object.keys(composition);
   const automaticFormula = generatedFormula(
     composition,
     Number(value.charge || 0),
   );
   const formula = formulaCustomized ? formulaText : automaticFormula;
-  const editSnapshot=JSON.stringify({value,composition,formula,parameters,reactionRows:reactionRows.map(({name,coefficient})=>({name,coefficient})),references,activityEnabled,ionSize,mrbMode,mrbValueKind,mrbRows,mrbFitReport});
+  const editSnapshot=JSON.stringify({value,composition,formula,parameters,edits,reactionRows:reactionRows.map(({name,coefficient})=>({name,coefficient})),references,activityEnabled,ionSize,mrbMode,mrbValueKind,mrbRows,mrbFitReport});
   const initialSnapshot=useRef(editSnapshot);
   const changed=editSnapshot !== initialSnapshot.current;
+  const calculation=JSON.stringify({name:value.name,state:value.state,charge:value.charge,model:value.model,
+    composition,formula,parameters,edits,reactionRows:reactionRows.map(({name,coefficient})=>({name,coefficient})),
+    activityEnabled,ionSize,mrbMode,mrbValueKind,mrbRows,mrbFitReport});
+  const affectsCalculation=useRef(calculation).current!==calculation;
   useEffect(()=>{registerExit?.(()=>{if(saving||fitting){setEditorError(t("正在保存或拟合，请稍候再退出。", "Saving or fitting is in progress. Wait before closing."));return;}if(changed)setConfirmCancel("exit");else onExit?.();});return()=>registerExit?.(null);},[changed,saving,fitting,registerExit,onExit]);
   const jumpTo=(id:string)=>document.getElementById(id)?.scrollIntoView?.({block:'start',behavior:'smooth'});
 
@@ -2424,9 +2579,9 @@ export function SpeciesEditor({
     try {
     const rows = mrbRows.map((row, index) => {
       if (
-        !row.temperature_C.trim() ||
-        !row.pressure_bar.trim() ||
-        !row.value.trim()
+        !String(row.temperature_C ?? "").trim() ||
+        !String(row.pressure_bar ?? "").trim() ||
+        !String(row.value ?? "").trim()
       )
         throw new Error(t(`第 ${index + 1} 行尚未填写完整。`, `Complete all fields in row ${index + 1}.`));
       const temperature_C = Number(row.temperature_C);
@@ -2450,7 +2605,7 @@ export function SpeciesEditor({
       rows,
       valueKind: mrbValueKind,
     });
-    setParameters(report.parameters);
+    setParameters({...parameters,...report.parameters});
     setMrbFitReport(report);
     } catch(error) { setEditorError(errText(error)); }
     finally { setFitting(false); }
@@ -2467,11 +2622,20 @@ export function SpeciesEditor({
         throw new Error(t("每个元素的化学计量数必须大于 0。", "Every elemental stoichiometric coefficient must be greater than 0."));
       if (!model) throw new Error(t("请选择一个已加载的热力学模型。", "Choose an available thermodynamic model."));
       if (
-        modelType === "modified-ryzhenko-bryzgalin" &&
+        isMrb &&
         mrbMode === "fit" &&
         !mrbFitReport
       )
         throw new Error(t("平衡常数数据已修改，请先完成 MRB 拟合。", "Equilibrium constant data have changed. Fit the MRB parameters again before saving."));
+      const parameterEdits:Record<string,number>={};
+      for(const field of editable) {
+        const raw=convertedMrb ? String(parameters[field.name] ?? "") : edits[field.name];
+        if(raw===undefined) continue;
+        if(!raw.trim() || !Number.isFinite(Number(raw))) {
+          throw new Error(t(`模型参数“${translateModelMessage(field.label)}”必须是数值。`, `Model parameter “${translateModelMessage(field.label)}” must be a number.`));
+        }
+        if(Number(raw)!==field.value) parameterEdits[field.name]=Number(raw);
+      }
       const numericParameters = Object.fromEntries(
         model.parameters.map((parameter) => {
           const raw = parameters[parameter.name];
@@ -2514,47 +2678,53 @@ export function SpeciesEditor({
           );
         return values;
       };
-      const temperatureRange = range(validTemperature);
-      const pressureRange = range(validPressure);
+      const temperatureRange = JSON.stringify(value.valid_tp?.temperature_K)===JSON.stringify(existing?.valid_tp?.temperature_K)
+        ? existing?.valid_tp?.temperature_K : range(validTemperature);
+      const pressureRange = JSON.stringify(value.valid_tp?.pressure_Pa)===JSON.stringify(existing?.valid_tp?.pressure_Pa)
+        ? existing?.valid_tp?.pressure_Pa : range(validPressure);
       if (
         activityEnabled && value.state === "Aqueous" && Number(value.charge) !== 0 &&
         (!Number.isFinite(Number(ionSize)) || Number(ionSize) <= 0)
       )
         throw new Error(t("扩展 Debye–Hückel 离子尺寸 aᵢ 必须大于 0 Å。", "The extended Debye–Hückel ion size aᵢ must be greater than 0 Å."));
+      const calibration = !isMrb ? value.model?.calibration
+        : mrbMode==="fit" ? (mrbFitReport===existingCalibration?.report ? existingCalibration : {
+            mode:"fit", value_kind:mrbValueKind, input_rows:mrbRows,
+            units:{temperature:"°C",pressure:"bar"}, report:mrbFitReport,
+          })
+        : existingCalibration && value.model?.type===existing?.model?.type && existingCalibration.mode==="fit"
+          && mrbFields.some(field=>Number(parameters[field.name])!==existing.model.parameters[field.name])
+          ? {...existingCalibration,mode:"parameters"} : value.model?.calibration;
       setSaving(true);
       await onSaved({
         ...value,
         name: value.name.trim(),
-        formula,
+        formula: fixedIdentity ? existing?.formula : formula,
         composition,
-        model: {
+        ...(fixedIdentity ? {parameter_edits:parameterEdits} : {}),
+        ...(convertedMrb && calibration && calibration!==existingCalibration ? {mrb_calibration:calibration} : {}),
+        model: fixedIdentity ? value.model : {
           ...value.model,
           type: modelType,
-          parameters: thermoLocked ? value.model?.parameters : numericParameters,
-          calibration:
-            modelType === "modified-ryzhenko-bryzgalin" && mrbMode === "fit"
-              ? {
-                  mode: "fit",
-                  value_kind: mrbValueKind,
-                  input_rows: mrbRows,
-                  report: mrbFitReport,
-                }
-              : modelType === "modified-ryzhenko-bryzgalin" ? undefined : value.model?.calibration,
+          parameters: {...value.model?.parameters,...numericParameters},
+          calibration,
         },
         valid_tp: {
-          ...(temperatureRange ? { temperature_K: temperatureRange } : {}),
-          ...(pressureRange ? { pressure_Pa: pressureRange } : {}),
+          ...value.valid_tp,
+          temperature_K: temperatureRange,
+          pressure_Pa: pressureRange,
         },
         reaction: model.reaction_based
           ? {
+              ...value.reaction,
               reactants: Object.fromEntries(
                 reactionRows.map((row) => [row.name, row.coefficient]),
               ),
             }
-          : thermoLocked ? value.reaction : {},
+          : fixedIdentity ? value.reaction : {},
         dependencies: model.reaction_based
           ? reactionRows.map((row) => row.name)
-          : thermoLocked ? value.dependencies : [],
+          : fixedIdentity ? value.dependencies : [],
         activity_parameters: !activityTouched || foreignActivity ? (value.activity_parameters || {}) :
           activityEnabled
             ? {
@@ -2564,7 +2734,7 @@ export function SpeciesEditor({
               }
             : {},
         references: references.filter(reference=>typeof reference==="string"?reference.trim():Object.values(reference).some(Boolean)),
-        disabled: existing?.disabled && !model.creatable ? true : false,
+        disabled: existing?.disabled && existing.model?.type===modelType ? true : false,
       });
     } catch (error) {
       setEditorError(errText(error));
@@ -2577,8 +2747,11 @@ export function SpeciesEditor({
   return (
     <Modal title={existing ? t("编辑 species", "Edit species") : t("新建 species", "New species")} onClose={cancel} wide busy={saving || fitting} error={translateDatabaseMessage(editorError)}>
       {confirmCancel && <ConfirmDialog title={confirmCancel==="exit"?t("有未保存的 species 修改，确定退出？", "Quit with unsaved species changes?"):t("放弃当前 species 的修改？", "Discard changes to this species?")} onCancel={()=>setConfirmCancel(null)} onConfirm={()=>confirmCancel==="exit"?onExit?.():onClose()} confirmLabel={confirmCancel==="exit"?t("放弃修改并退出", "Discard changes and quit"):t("放弃表单修改", "Discard form changes")}><p>{t("当前填写的内容尚未保存。继续编辑可保留这些内容；放弃后无法恢复。", "Your entries have not been saved. Continue editing to keep them; discarded changes cannot be recovered.")}</p></ConfirmDialog>}
-      <nav className="editor-jumpnav" aria-label={t("species 表单章节", "Species form sections")}><button type="button" onClick={()=>jumpTo('editor-composition')}>{t("组成与身份", "Composition and identity")}</button><button type="button" onClick={()=>jumpTo('editor-model')}>{t("热力学模型", "Thermodynamic models")}</button>{model?.reaction_based && <button type="button" onClick={()=>jumpTo('editor-reaction')}>{t("形成反应", "Formation reaction")}</button>}{value.state === 'Aqueous' && Number(value.charge)!==0 && <button type="button" onClick={()=>jumpTo('editor-activity')}>{t("活度参数", "Activity parameters")}</button>}<button type="button" onClick={()=>jumpTo('editor-references')}>{t("文献与备注", "References and notes")}</button></nav>
+      <nav className="editor-jumpnav" aria-label={t("species 表单章节", "Species form sections")}><button type="button" onClick={()=>jumpTo('editor-composition')}>{t("组成与身份", "Composition and identity")}</button><button type="button" onClick={()=>jumpTo('editor-model')}>{t("热力学模型", "Thermodynamic models")}</button>{model?.reaction_based && <button type="button" onClick={()=>jumpTo('editor-reaction')}>{t("形成反应", "Formation reaction")}</button>}{value.state === 'Aqueous' && Number(value.charge)!==0 && <button type="button" onClick={()=>jumpTo('editor-activity')}>{t("活度参数", "Activity parameters")}</button>}<button type="button" onClick={()=>jumpTo('editor-references')}>{t("来源与文献", "Sources and references")}</button></nav>
       <div className="species-editor">
+        {!!existing?.links?.used_by?.direct?.length&&<p className="lib-impact">{t('直接引用这条记录的 species','Species that use this record directly')} · {existing.links.used_by.direct.length}
+          {!!existing.links.used_by.indirect?.length&&<>{t(' · 间接引用 ',' · Indirect uses ')}{existing.links.used_by.indirect.length}</>}
+          <br/>{existing.links.used_by.direct.slice(0,5).join(', ')}{existing.links.used_by.direct.length>5?' …':''}</p>}
         <section className="editor-section" id="editor-composition">
           <header>
             <b>1</b>
@@ -2593,7 +2766,7 @@ export function SpeciesEditor({
               placeholder={t("用于数据库中的唯一名称", "Unique name in this database")}
             />
           </label>
-          {!thermoLocked && <div className="element-picker-summary"><button type="button" className="secondary" onClick={()=>setChoosingElements(true)}>{t("选择组成元素", "Choose constituent elements")}</button><span>{selectedElements.length?selectedElements.join(" · "):t("尚未选择元素", "No elements selected")}</span>{selectedElements.length>0&&<button type="button" className="text-button" onClick={()=>changeElements([])}>{t("清除已选元素", "Clear selected elements")}</button>}</div>}
+          {!fixedIdentity && <div className="element-picker-summary"><button type="button" className="secondary" onClick={()=>setChoosingElements(true)}>{t("选择组成元素", "Choose constituent elements")}</button><span>{selectedElements.length?selectedElements.join(" · "):t("尚未选择元素", "No elements selected")}</span>{selectedElements.length>0&&<button type="button" className="text-button" onClick={()=>changeElements([])}>{t("清除已选元素", "Clear selected elements")}</button>}</div>}
           {choosingElements&&<ElementChooser selected={selectedElements} onApply={changeElements} onClose={()=>setChoosingElements(false)}/>}
           {selectedElements.length > 0 && (
             <div className="composition-editor">
@@ -2609,7 +2782,7 @@ export function SpeciesEditor({
                     </span>
                     <input
                       type="number"
-                      disabled={thermoLocked}
+                      disabled={fixedIdentity}
                       min="0.000001"
                       step="any"
                       value={composition[symbol]}
@@ -2630,7 +2803,7 @@ export function SpeciesEditor({
               <span>{t("最终电荷", "Net charge")}</span>
               <input
                 type="number"
-                disabled={thermoLocked}
+                disabled={fixedIdentity}
                 step="1"
                 value={value.charge}
                 onChange={(e) =>
@@ -2641,7 +2814,7 @@ export function SpeciesEditor({
             <label className="identity-field state-field">
               <span>{t("相态", "Phase")}</span>
               <select
-                disabled={thermoLocked}
+                disabled={fixedIdentity}
                 value={value.state}
                 onChange={(e) => setValue({ ...value, state: e.target.value })}
               >
@@ -2654,7 +2827,7 @@ export function SpeciesEditor({
               <div className="formula-control">
                 <input
                   id="species-formula"
-                  disabled={thermoLocked}
+                  disabled={fixedIdentity}
                   value={formula}
                   placeholder={t("请先选择元素", "Select elements first")}
                   onChange={(event) => {
@@ -2664,7 +2837,7 @@ export function SpeciesEditor({
                 />
                 <button
                   className="formula-reset"
-                  disabled={!formulaCustomized || thermoLocked}
+                  disabled={!formulaCustomized || fixedIdentity}
                   title={t("恢复自动生成", "Restore automatic formula")}
                   onClick={() => {
                     setFormulaCustomized(false);
@@ -2694,12 +2867,13 @@ export function SpeciesEditor({
           <header>
             <b>2</b>
             <div>
-              <h3>{t("选择标准态热力学模型", "Choose a standard-state thermodynamic model")}</h3>
-              <p>{t("选择与数据来源一致的模型，按标明的单位填写参数。", "Choose the model used by your data source and enter parameters in the stated units.")}</p>
+              <h3>{fixedIdentity ? modelLabel(nativeEquation || value.model.native_type || existing?.model_definition?.label || modelType) : t("选择标准态热力学模型", "Choose a standard-state thermodynamic model")}</h3>
+              {fixedIdentity ? editable.length>0 && <p>{t("按所示单位修改参数，保留原有反应和参考态。", "Edit values in the units shown. The reaction and reference state are preserved.")}</p> :
+                <p>{t("选择与数据来源一致的模型，按标明的单位填写参数。", "Choose the model used by your data source and enter parameters in the stated units.")}</p>}
             </div>
           </header>
-          <label className="field-label">{t("模型", "Model")}<select
-              disabled={thermoLocked}
+          {(!fixedIdentity || !(nativeEquation || value.model.native_type)) && <label className="field-label">{t("模型", "Model")}<select
+              disabled={fixedIdentity}
               value={modelType}
               onChange={(e) => changeModel(e.target.value)}
             >
@@ -2711,44 +2885,48 @@ export function SpeciesEditor({
                   </option>
                 ))}
             </select>
-          </label>
-          {model && (
+          </label>}
+          {model && !fixedIdentity && (
             <div className="model-description">
               <strong>{translateModelMessage(model.label)}</strong>
               <p>{translateModelMessage(model.description)}</p>
-              {!model.creatable && (
-                <span>{t("这是已有来源记录，不能作为从零创建的新模型。", "This is an existing source record and cannot be used to create a model from scratch.")}</span>
-              )}
             </div>
           )}
-          {modelType === "modified-ryzhenko-bryzgalin" && (
+          {isMrb && !!reactionRows.length && <p className="empty-note reaction-summary">
+            {t("解离反应", "Dissociation reaction")} · {dissociationEquation(value.name,[
+              ...reactionRows.map(row=>[row.name,row.coefficient] as [string,number]),
+              ...(value.model.auxiliary_reactants || []).map((x:any)=>[x.name,x.coefficient]),
+            ])}
+          </p>}
+          {isMrb && (
             <div className="mrb-mode">
               <button
                 className={mrbMode === "parameters" ? "active" : ""}
-                onClick={() => setMrbMode("parameters")}
+                disabled={fitting} onClick={() => setMrbMode("parameters")}
               >{t("直接输入三个参数", "Enter three parameters directly")}</button>
               <button
                 className={mrbMode === "fit" ? "active" : ""}
-                onClick={() => setMrbMode("fit")}
+                disabled={fitting} onClick={() => setMrbMode("fit")}
               >{t("用多温压平衡常数拟合", "Fit equilibrium constants at multiple temperatures and pressures")}</button>
             </div>
           )}
-          {modelType === "modified-ryzhenko-bryzgalin" && mrbMode === "fit" && (
-            <div className="mrb-fit-editor">
+          {isMrb && mrbMode === "fit" && (
+            <fieldset className="mrb-fit-editor" disabled={fitting}>
               <div className="mrb-fit-heading">
                 <div>
                   <strong>{t("实验或文献平衡常数", "Experimental or published equilibrium constants")}</strong>
-                  <p>{t("输入至少 3 组温度、压力和观测值。选择 log K 时按热力学约定转换为 pK = −log K，再拟合 MRB 三参数。", "Enter at least 3 sets of temperature, pressure, and observed values. log K values are converted using pK = −log K before fitting the three MRB parameters.")}</p>
+                  <p>{t("至少输入 3 组温压和解离常数。pK = −log₁₀ K = −ln K / ln 10。", "Enter at least three temperature, pressure and dissociation constant measurements. pK = −log₁₀ K = −ln K / ln 10.")}</p>
                 </div>
                 <label>{t("输入值", "Input quantity")}<select
                     value={mrbValueKind}
                     onChange={(event) => {
-                      setMrbValueKind(event.target.value as "pK" | "logK");
+                      setMrbValueKind(event.target.value as MrbQuantity);
                       setMrbFitReport(null);
                     }}
                   >
                     <option value="pK">pK</option>
-                    <option value="logK">log K</option>
+                    <option value="logK">log₁₀ K</option>
+                    <option value="lnK">ln K</option>
                   </select>
                 </label>
               </div>
@@ -2756,7 +2934,7 @@ export function SpeciesEditor({
                 <div className="mrb-data-header">
                   <span>{t("温度 (°C)", "Temperature (°C)")}</span>
                   <span>{t("压力 (bar)", "Pressure (bar)")}</span>
-                  <span>{mrbValueKind}</span>
+                  <span>{{logK:"log₁₀ K",lnK:"ln K",pK:"pK"}[mrbValueKind]}</span>
                   <span />
                 </div>
                 {mrbRows.map((row, index) => (
@@ -2827,8 +3005,7 @@ export function SpeciesEditor({
                   <div className="mrb-fit-status">
                     <Check />
                     <div>
-                      <strong>{t("拟合成功，参数已写入当前表单", "Fit complete; parameters are in this form")}</strong>
-                      <p>{t("尚未保存到数据库。请完成其余字段后点击“保存 species”，再保存数据库文件。", "These parameters have not been saved to the database. Complete the remaining fields, choose “Save species”, then save the database file.")}</p>
+                      <strong>{mrbFitReport===existingCalibration?.report ? t("已保存的拟合结果", "Saved fit") : t("拟合完成，参数已填入表单", "Fitted parameters applied to this form")}</strong>
                     </div>
                   </div>
                   <div className="mrb-fit-values">
@@ -2855,12 +3032,17 @@ export function SpeciesEditor({
                   </div>
                 </div>
               )}
-            </div>
+            </fieldset>
           )}
-          {model?.parameters.length &&
-          !(
-            modelType === "modified-ryzhenko-bryzgalin" && mrbMode === "fit"
-          ) ? (
+          {isMrb && mrbMode==="fit" ? null : isMrb ? (
+            <div className="parameter-grid imported-parameters">
+              {mrbFields.map(field=><label key={field.name}>
+                <span>{field.label}<small>{field.unit}</small></span>
+                <input type="number" step="any" aria-label={field.label} value={parameters[field.name] ?? ""}
+                  onChange={event=>{ setParameters({...parameters,[field.name]:event.target.value}); setMrbFitReport(null); }}/>
+              </label>)}
+            </div>
+          ) : model?.parameters.length ? (
             <div className="parameter-grid">
               {model.parameters.map((parameter) => (
                 <label key={parameter.name}>
@@ -2885,14 +3067,19 @@ export function SpeciesEditor({
                 </label>
               ))}
             </div>
-          ) : thermoLocked ? (
-            <p className="empty-note">
-              {modelType === "converted-standard-state"
-                ? t("当前模型的热力学参数不可在这里修改。可以编辑名称、适用温压范围、参考文献、活度参数和备注。", "Thermodynamic parameters for this model cannot be edited here. You can edit the name, valid temperature and pressure ranges, references, activity parameters, and notes.")
-                : t("当前模型参数来自所选数据库，不可在这里修改。可以补充适用温压范围、参考文献、活度参数和备注。", "These model parameters come from the selected database and cannot be edited here. You can add valid temperature and pressure ranges, references, activity parameters, and notes.")}
-            </p>
+          ) : fixedIdentity && editable.length ? (
+            <div className="parameter-grid imported-parameters">
+              {editable.map(field => <label key={field.name}>
+                <span title={field.name}>{translateModelMessage(field.label)}<small>{field.unit}</small></span>
+                <input type="number" step="any" aria-label={translateModelMessage(field.label)}
+                  value={edits[field.name] ?? field.value}
+                  onChange={e=>setEdits({...edits,[field.name]:e.target.value})}/>
+              </label>)}
+            </div>
+          ) : fixedIdentity && model ? (
+            <p className="empty-note">{t("此模型没有可直接编辑的独立参数。", "This model has no independently editable parameters.")}</p>
           ) : null}
-          {model?.calculable && (
+          {(model?.calculable || (model && fixedIdentity)) && (
             <div className="valid-range">
               <h4>{t("有效温压范围（可选）", "Valid temperature and pressure range (optional)")}</h4>
               <label>{t("最低温度", "Minimum temperature")}<input
@@ -2977,7 +3164,7 @@ export function SpeciesEditor({
               <b>3</b>
               <div>
                 <h3>{t("形成反应", "Formation reaction")}</h3>
-                <p>{t("选择组成目标 species 的已有 species 并填写计量系数。MRB 给出该反应的平衡常数，已有 species 的标准态性质则用于求目标 species 的标准态性质。", "Choose existing species that form the target species and enter their stoichiometric coefficients. MRB gives the equilibrium constant for this reaction; the existing species' standard-state properties determine those of the target species.")}</p>
+                <p>{t("填写形成反应的计量系数。拟合时使用逆反应（解离）的平衡常数。", "Enter stoichiometric coefficients for formation. Use the reverse reaction (dissociation) for fitting.")}</p>
               </div>
             </header>
             <div className="reaction-equation">
@@ -3185,6 +3372,13 @@ export function SpeciesEditor({
               <p>{t("粘贴完整参考文献即可，也可以分别填写作者、年份等信息。备注可用于记录数据说明。", "Paste a full citation, or enter authors, year, and other details separately. Use notes to describe the data.")}</p>
             </div>
           </header>
+          <label className="field-label source-field">{t("数据来源（可选）", "Data source (optional)")}
+            <input value={sourceText(value.provenance)} onChange={event=>{
+              const original=existing?.provenance || {};
+              const key=original.display_source!==undefined || (original.source!=null && typeof original.source!=="string") ? "display_source" : "source";
+              setValue({...value,provenance:event.target.value===sourceText(original) ? original : {...original,[key]:event.target.value}});
+            }}/>
+          </label>
           <div className="reference-editor">
             {references.map((reference, index) => (
               <article key={index}>
@@ -3289,7 +3483,13 @@ export function SpeciesEditor({
         </section>
       </div>
       <div className="modal-actions editor-actions">
-        <span>{changed ? t("保存 species 后，还需保存数据库文件", "After saving the species, save the database file too") : ''}</span>
+        <span className="edit-context">
+          {defaultPath&&<strong title={defaultPath}>{t('默认数据库','Default database')} · {localDatabaseName(defaultPath)}</strong>}
+          {changed&&(defaultPath
+            ?t('保存数据库时将写入此文件。','Saving the database will update this file.')
+            :t('保存 species 后，还需保存数据库文件','After saving the species, save the database file too'))}
+          {affectsCalculation&&existing?.name&&<EditImpact key={existing.name} handleId={handleId} name={existing.name}/>}
+        </span>
         <button className="secondary" onClick={cancel}>{t("取消", "Cancel")}</button>
         <button
           className="primary"
@@ -3561,9 +3761,10 @@ export function DependencyReport({issues}:{issues:any[]}) {
 export function ImportDialog({
   summary,
   onClose,
-  onDone,
+  onDone, onCompare,
 }: {
   summary: Summary;
+  onCompare?:()=>void;
   onClose: () => void;
   onDone: (updated:Summary) => void | Promise<void>;
 }) {
@@ -3597,7 +3798,7 @@ export function ImportDialog({
           <FolderOpen />
           Reaktoro YAML
         </button>
-        <button className="secondary" onClick={() => choose("import_rtdb")}>
+        <button className="secondary" onClick={onCompare||(() => choose("import_rtdb"))}>
           <Database />{t("其他 .rtdb", "Another .rtdb")}</button>
         <button className="secondary" onClick={() => choose("import_folder")}>
           <FolderOpen />{t("扩展数据库文件夹", "Extended database folder")}</button>
@@ -3643,23 +3844,31 @@ export function ImportDialog({
   );
 }
 export function ExportDialog({
-  summary,
+  summary,initialNames,
   defaultDirectory,
   onClose,
   onDone,
 }: {
   summary: Summary;
+  initialNames?:string[];
   defaultDirectory?: string;
   onClose: () => void;
   onDone: (x: any) => void;
 }) {
   useLanguage();
-  const [kind, setKind] = useState<"native" | "interpolation">(summary.native_exportable_count === 0 ? "interpolation" : "native");
+  const [kind, setKind] = useState<"native" | "interpolation" | "portable">(summary.kind==="rtdb" ? "portable" : summary.native_exportable_count === 0 ? "interpolation" : "native");
+  const [review,setReview]=useState<ApprovedSelection|null>(null);
   const operation = useOperation();
   const {busy} = operation;
   const [grid,setGrid] = useState({tMin:"25",tMax:"300",tCount:"12",pMin:"1",pMax:"100",pCount:"5",tolerance:"5"});
   const run = async () => {
     await operation.run(async () => {
+      if(kind==="portable"){
+        if(!review||review.request.handleId!==summary.handle_id)return;
+        const path=await pickPath('save_rtdb',defaultDirectory);
+        onDone(await api('export_portable',{...review.request,path,token:review.report.token}));
+        return;
+      }
       const axis = (min:string,max:string,count:string,scale:number,shift=0) => {
         const lo=Number(min), hi=Number(max), n=Number(count);
         if(!min.trim() || !max.trim() || !Number.isFinite(lo) || !Number.isFinite(hi) || lo>=hi || !Number.isInteger(n) || n<2 || n>100 || (lo+shift)*scale<=0) throw new Error(t("温压下限必须小于上限，温度高于绝对零度、压力大于 0；每轴点数应为 2–100 的整数。", "Minimum values must be below maximum values, temperature must be above absolute zero, and pressure must be greater than 0. Each axis requires an integer from 2 to 100 points."));
@@ -3690,36 +3899,28 @@ export function ExportDialog({
     });
   };
   return (
-    <Modal title={t("导出数据库", "Export database")} onClose={onClose} {...operation}>
-      <label className="choice">
-        <input
-          type="radio"
-          checked={kind === "native"}
-          disabled={summary.native_exportable_count === 0}
-          onChange={() => setKind("native")}
-        />
-        <span>
-          <strong>{t("保留模型参数（YAML）", "Preserve model parameters (YAML)")}</strong>
-          <small>{summary.native_exportable_count === 0 ? t("当前 species 无法以这种格式导出，请选择温压插值数据。", "These species cannot be exported in this format. Choose temperature–pressure interpolation data.") : t(`导出支持此格式的 species${summary.native_exportable_count !== undefined ? `（${summary.native_exportable_count} 个）` : ""}；保存前检查文件是否可用。`, `Export species supported by this format${summary.native_exportable_count !== undefined ? ` (${summary.native_exportable_count} species)` : ""}. The file is verified before saving.`)}</small>
-        </span>
+    <Modal title={t("导出数据库", "Export database")} onClose={onClose} {...operation} wide>
+      <label className="export-format">
+        {t("导出格式","Export format")}
+        <select value={kind} onChange={e=>{setReview(null);setKind(e.target.value as typeof kind)}}>
+          {summary.kind==="rtdb"&&<option value="portable">{t("分享数据库副本（RTDB）","Share a database copy (RTDB)")}</option>}
+          <option value="native" disabled={summary.native_exportable_count===0}>{t("保留模型参数（YAML）","Preserve model parameters (YAML)")}</option>
+          <option value="interpolation">{t("温压插值数据（YAML）","Temperature–pressure interpolation data (YAML)")}</option>
+        </select>
       </label>
-      <label className="choice">
-        <input
-          type="radio"
-          checked={kind === "interpolation"}
-          onChange={() => setKind("interpolation")}
-        />
-        <span>
-          <strong>{t("温压插值数据（YAML）", "Temperature–pressure interpolation data (YAML)")}</strong>
-          <small>{t("在指定温压范围内计算热力学性质，并检查插值误差。误差超过容限时不会生成文件。", "Calculate thermodynamic properties over a temperature and pressure range and check interpolation errors. No file is created if errors exceed the tolerance.")}</small>
-        </span>
-      </label>
+      {kind==="portable"&&<PortableExport initialNames={initialNames} handleId={summary.handle_id} busy={busy} onReady={setReview}/>}
+      {kind==="native"&&<p className="modal-copy">
+        {t(`导出支持此格式的 species${summary.native_exportable_count !== undefined ? `（${summary.native_exportable_count} 个）` : ""}，保存前会重新载入检查。`, `Export species supported by this format${summary.native_exportable_count !== undefined ? ` (${summary.native_exportable_count} species)` : ""}. The file is verified before saving.`)}
+      </p>}
+      {kind==="interpolation"&&<p className="modal-copy">
+        {t("在指定温压范围内计算热力学性质。误差超过容限时不会生成文件。", "Calculate thermodynamic properties over a temperature and pressure range. No file is created if errors exceed the tolerance.")}
+      </p>}
       {kind === "interpolation" && <div className="parameter-grid">{([['tMin',t("温度下限 (°C)", "Minimum temperature (°C)")],['tMax',t("温度上限 (°C)", "Maximum temperature (°C)")],['tCount',t("温度点数", "Temperature points")],['pMin',t("压力下限 (bar)", "Minimum pressure (bar)")],['pMax',t("压力上限 (bar)", "Maximum pressure (bar)")],['pCount',t("压力点数", "Pressure points")],['tolerance',t("归一化误差容限 (%)", "Normalized error tolerance (%)")]] as const).map(([key,label]) => <label key={key}>{label}<input type="number" value={grid[key]} onChange={e => setGrid({...grid,[key]:e.target.value})}/></label>)}</div>}
       {kind === "interpolation" && <p className="modal-copy">{t("误差按 |插值值 − 模型值| / max(1, |模型值|) 逐项检查（SI 单位）；中点检验不保证网格内每一点均满足容限。只有完整提供所需标准性质的 species 才参与导出。", "Each error is checked as |interpolated value − model value| / max(1, |model value|), in SI units. Midpoint checks do not guarantee the tolerance at every point in the grid. Only species with all required standard properties are exported.")}</p>}
       <div className="modal-actions">
         <button className="secondary" onClick={onClose}>{t("取消", "Cancel")}</button>
-        <button className="primary" disabled={busy} onClick={run}>
-          {busy ? t("正在采样与验证…", "Sampling and validating…") : t("选择位置并导出", "Choose location and export")}
+        <button className="primary" disabled={busy||(kind==="portable"&&!review)} onClick={run}>
+          {busy ? t("正在验证并导出…", "Validating and exporting…") : t("选择位置并导出", "Choose location and export")}
         </button>
       </div>
     </Modal>

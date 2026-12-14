@@ -102,7 +102,7 @@ describe('adapted explorer shell',()=>{
   const {w,qa}=setup();qa.install({...payload,view:{...payload.view,charts:[{id:'chart-1',selectedStates:['state:pH']},{id:'chart-2',selectedStates:[],selectedSpecies:[]}]}});
   w.document.getElementById('focus-charts').click();
   const buttons=[...w.document.querySelectorAll('[data-figure="chart-2"] .empty-field-actions button')] as any[];
-  expect(buttons.map(b=>b.textContent)).toEqual(['选择物种','选择系统状态']);buttons[1].click();
+  expect(buttons.map(b=>b.textContent)).toEqual(['选择物种','选择性质']);buttons[1].click();
   expect(qa.panels().library).toBe(true);expect(qa.state().activeChart).toBe('chart-2');
   expect(qa.state().charts[1].tab).toBe('states');expect(qa.state().charts[1].selectedStates).toEqual([]);
   expect(qa.state().charts[0].selectedStates).toEqual(['state:pH']);expect(qa.state().bookmarks).toEqual([0]);
@@ -583,4 +583,254 @@ it.each(['queued','decoding'])('cancels a %s bookmark load when returning home, 
  expect(next.navigationId).toBeGreaterThan(request.navigationId);w.Response=Response;
  await load(4,10,1,{focusRunIndex:'10',navigationId:request.navigationId});expect(qa.model()).toBe(originalModel);
  await load(5,10,1,{focusRunIndex:'10',navigationId:next.navigationId});expect(qa.model().points[0].run_index).toBe(10);expect(qa.state().charts[0].title).toBe('Retain this view');expect(w.document.querySelector('.workspace').hidden).toBe(false);
+});
+
+function chemicalResults(){
+ return {format:'result-explorer-1',key_columns:['run_index'],
+  summary:{columns:['run_index','pass','step','temperature_c','pressure_bar','pH','water_mass_kg'],rows:[[0,1,1,25,1,7,1],[1,1,2,50,1,6.8,1]]},
+  species_tables:[{columns:['run_index','species','phase_type','amount_mol','inlet_amount_mol'],
+   rows:[[0,'Water','aqueous',50,50],[0,'Na+','aqueous',.1,.2],[0,'Crystal','mineral',.05,0],[1,'Water','aqueous',50,50],[1,'Na+','aqueous',.2,.2],[1,'Crystal','mineral',0,0]]}],
+  metadata:{element_basis:{version:1,water_species:'Water',atomic_mass_kg_mol:{H:.001,O:.018,Na:.023},species:{
+   Water:{phase:'aqueous',molar_mass_kg_mol:.02,composition:{H:2,O:1}},
+   'Na+':{phase:'aqueous',molar_mass_kg_mol:.023,composition:{Na:1}},
+   Crystal:{phase:'mineral',molar_mass_kg_mol:.046,composition:{Na:2}}
+  }}}
+ };
+}
+describe('element quantities and matched overlays',()=>{
+ it('uses coefficients, not names, distinguishes solution from water, and leaves missing points blank',()=>{
+  const {qa,w}=setup(false),data=chemicalResults();data.species_tables[0].rows.pop();qa.install(data);
+  const na=qa.model().byElement.get('element:Na').measures;
+  expect(na.solid_mol[0]).toBeCloseTo(.1);expect(na.solid_delta_mol[0]).toBeCloseTo(.1);
+  expect(na.total_mol[0]).toBeCloseTo(.2);expect(na.mg_kg_water[0]).toBeCloseTo(2300);
+  expect(na.ppm_solution[0]).toBeCloseTo(2300/1.0023);
+  expect(na.total_mol[1]).toBeNaN();expect(na.molal[1]).toBeNaN();
+  expect(w.document.getElementById('compare-runs').hidden).toBe(true);
+  w.document.getElementById('tab-elements').click();
+  w.document.querySelector('[data-select="element:Na"]').click();
+  select(w,'element-measure','total_mol');
+  expect(qa.specs()[0].paths[0].values[0]).toBeCloseTo(.2);
+  expect(w.document.getElementById('element-detail').textContent).toContain('Crystal');
+  expect(w.document.getElementById('element-detail').textContent).toContain('50%');
+  select(w,'x-axis','element:Na');select(w,'x-measure','ppm_solution');
+  expect(w.ResultExplorer.getSnapshot().xValues[0].value).toBeCloseTo(2300/1.0023);
+  qa.install({...data,view:qa.state()});
+  expect(qa.state().charts[0].selectedElements).toEqual(['element:Na']);
+  expect(w.document.getElementById('x-measure').value).toBe('ppm_solution');
+  expect(w.document.getElementById('export-element').hidden).toBe(true);
+ });
+ it('keeps actions contextual, validates run and round, includes markers in Y range and clears on new runs',async()=>{
+  const {w,qa,parent}=setup();w.Blob=Blob;w.Response=Response;w.DecompressionStream=DecompressionStream;
+  const data=gzipSync(JSON.stringify(chemicalResults())).toString('base64');
+  const load=(revision:number,runKey:string,running=false)=>qa.receiveHost({type:'load',revision,runKey,running,datasetKey:'page',data});
+  const byId=(id:string)=>w.document.getElementById(id);
+  await load(1,'runA',true);expect(byId('compare-runs').hidden).toBe(true);
+  await load(2,'runA');expect(byId('compare-runs').hidden).toBe(false);
+  byId('compare-runs').click();
+  expect(parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({type:'compare-runs',runKey:'runA',chartId:'chart-1',pass:1,step:1,metric:undefined}),'*');
+  byId('tab-elements').click();w.document.querySelector('[data-select="element:Na"]').click();
+  select(w,'element-measure','molal');byId('add-measurements').click();byId('export-element').click();
+  expect(parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({type:'measurements',runKey:'runA',metric:'molal',element:'Na',pass:1,step:1}),'*');
+  expect(parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({type:'export-element',runKey:'runA',element:'Na'}),'*');
+  const observations={type:'observations',runKey:'runA',chartId:'chart-1',metric:'molal',element:'Na',points:[{pass:1,step:1,observed:9},{pass:2,step:1,observed:100}]};
+  const markers=()=>w.document.querySelectorAll('[data-observation]').length;
+  await qa.receiveHost({...observations,runKey:'other'});expect(markers()).toBe(0);
+  await qa.receiveHost(observations);expect(markers()).toBe(1);
+  expect(qa.specs()[0].yd[1]).toBeGreaterThanOrEqual(9);expect(qa.specs()[0].yd[1]).toBeLessThan(100);
+  await qa.receiveHost({...observations,label:'B <sample>'});expect(markers()).toBe(2);
+  const previousX=qa.state().axis;
+  select(w,'x-axis','element:Na');expect(markers()).toBe(0);
+  expect(w.document.getElementById('plots').textContent).toMatch(/没有独立的横轴值|no independent X values/);
+  select(w,'x-axis',previousX);expect(markers()).toBe(2);
+  w.document.querySelector('[data-remove-overlay]').click();expect(markers()).toBe(1);
+  await load(3,'runA');expect(markers()).toBe(1);
+  await load(4,'runB');await qa.receiveHost({...observations,runKey:'runB',label:'B'});expect(markers()).toBe(1);
+  await qa.receiveHost({...observations,runKey:'runB',element:undefined,metric:'temperature_c'});expect(markers()).toBe(2);
+  qa.install(chemicalResults());expect(markers()).toBe(0);expect(byId('add-measurements').hidden).toBe(true);
+ });
+ it('hides inactive navigation in a single point and hides Elements without a saved basis',()=>{
+  const {w,qa}=setup();qa.install({...payload,summary:{...payload.summary,rows:[payload.summary.rows[0]]},species_tables:[]});
+  expect(w.document.querySelector('.scrubber').hidden).toBe(true);
+  expect(w.document.getElementById('condition-tools').hidden).toBe(true);
+  expect(w.document.getElementById('tab-elements').hidden).toBe(true);
+ });
+});
+
+it('centres conserved X values without magnifying solver roundoff, and keeps genuine variation legible',()=>{
+ const {w,qa}=setup(false),data=chemicalResults();
+ data.species_tables[0].rows[4][3]=.10000000000000002;
+ qa.install({...data,view:{charts:[{id:'chart-1',selectedStates:['state:pH']}]}});
+ select(w,'x-axis','element:Na');select(w,'x-measure','ppm_solution');
+ const checkLabels=()=>{
+  const labels=Array.from(w.document.querySelectorAll('.x-tick')) as HTMLElement[];
+  expect(labels.length).toBeGreaterThan(1);
+  expect(new Set(labels.map(node=>node.textContent)).size).toBe(labels.length);
+  for(const node of labels){
+   const x=Number(node.getAttribute('x')),pad=node.textContent!.length*3.5;
+   expect(x-pad).toBeGreaterThan(0);expect(x+pad).toBeLessThan(qa.specs()[0].W);
+  }
+ };
+ const centres=()=>Array.from(w.document.querySelectorAll('[data-sample]'),(n:any)=>Number(n.getAttribute('cx')));
+ for(const scale of ['linear','log']){
+  select(w,'x-scale',scale);
+  const g=qa.specs()[0],cx=centres();
+  expect(cx).toHaveLength(2);expect(cx[0]).toBeCloseTo(cx[1],7);
+  expect(cx[0]).toBeCloseTo((g.L+g.W-g.R)/2,6);
+  checkLabels();
+ }
+ expect(w.document.getElementById('x-measure').selectedOptions[0].textContent).toMatch(/ppm$/);
+ data.species_tables[0].rows[4][3]=.1000001;
+ qa.install({...data,view:qa.state()});
+ expect(Math.abs(centres()[1]-centres()[0])).toBeGreaterThan(150);
+ checkLabels();
+});
+it('keeps six matched overlays distinct, describes control once, and drops mismatched markers from SVG',async()=>{
+ const {qa,w,parent}=setup(),localBlob=w.Blob;w.Blob=Blob;w.Response=Response;w.DecompressionStream=DecompressionStream;
+ const data=gzipSync(JSON.stringify(chemicalResults())).toString('base64');
+ await qa.receiveHost({type:'load',revision:1,runKey:'job',datasetKey:'1',data});
+ await qa.receiveHost({type:'appearance',language:'en'});
+ const shared={type:'observations',runKey:'job',chartId:'chart-1',element:'Na',metric:'molal'};
+ for(let n=0;n<6;n++)await qa.receiveHost({...shared,label:n?'Job '+n:'',points:[{pass:1,step:2,observed:n+1,controlled:true}]});
+ expect(new Set(Array.from(w.document.querySelectorAll('[data-observation]'),(p:any)=>p.getAttribute('stroke'))).size).toBe(6);
+ expect(w.document.getElementById('plots').textContent.match(/controlled or conserved/g)).toHaveLength(1);
+ select(w,'element-measure','mg_kg_water');
+ expect(w.document.querySelectorAll('[data-observation]')).toHaveLength(0);
+ w.Blob=localBlob;w.document.querySelector('[data-export-figure]').click();
+ await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
+ const file=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')![0];
+ expect(Buffer.from(file.data,'base64').toString()).not.toMatch(/data-observation|Job 1/);
+ await qa.receiveHost({type:'download-result',id:file.id,ok:true});
+});
+
+describe('comparison plots with independent samples',()=>{
+ const chosen={runKey:'job',chartId:'chart-1',element:'Na',metric:'molal'};
+ const data=gzipSync(JSON.stringify(chemicalResults())).toString('base64');
+ const run={id:'run-b',name:'Mix <img onerror=bad>',warnings:['partial'],path:'/private/not-share',
+  points:[{step:1,temperature_c:100,pressure_bar:2,value:1,x_value:6.5},
+   {step:2,temperature_c:90,pressure_bar:3,value:null,x_value:7.4},
+   {step:3,temperature_c:15,pressure_bar:5,value:20,x_value:8.1}]};
+ async function start(){
+  const test=setup(),{qa,w}=test,localBlob=w.Blob;
+  w.Blob=Blob;w.Response=Response;w.DecompressionStream=DecompressionStream;
+  await qa.receiveHost({type:'load',revision:1,runKey:'job',datasetKey:'page',data});
+  w.Blob=localBlob;
+  w.document.getElementById('tab-elements').click();w.document.querySelector('[data-select="element:Na"]').click();
+  select(w,'element-measure','molal');select(w,'x-axis','temperature_c');
+  return test;
+ }
+ it('retains each X quantity across reloads, re-adds and portable HTML without duplicating a run',async()=>{
+  const {qa,w,parent}=await start(),doc=w.document;
+  const add=(xs?:number[])=>qa.receiveHost({...chosen,type:'run-curves',cycle:1,axis:qa.state().axis,hasX:!!xs,
+   runs:[{...run,points:run.points.map((p,i)=>({...p,x_value:xs?.[i]}))}]});
+  const pairs=(a=qa)=>a.specs()[0].axes[0].observations.flatMap((o:any)=>o.samples.map((p:any)=>[p.x,p.value]));
+  select(w,'x-axis','state:pH');await add([6.5,7.4,8.1]);
+  select(w,'x-axis','state:water_mass_kg');expect(pairs()).toEqual([]);await add([1.2,1.4,1.6]);
+  select(w,'x-axis','temperature_c');await add();expect(pairs()).toEqual([[100,1],[15,20]]);
+  select(w,'x-axis','state:pH');expect(pairs()).toEqual([[6.5,1],[8.1,20]]);
+  await add([6.1,7.4,8.2]);expect(pairs()).toEqual([[6.1,1],[8.2,20]]);
+  select(w,'x-axis','element:Na');select(w,'x-measure','molal');await add([0,0.02,0.04]);
+  select(w,'x-measure','ppm_solution');await add([21,22,25]);
+  select(w,'x-measure','molal');expect(pairs()).toEqual([[0,1],[0.04,20]]);
+  select(w,'x-axis','state:water_mass_kg');expect(pairs()).toEqual([[1.2,1],[1.6,20]]);
+  expect(doc.querySelectorAll('[data-remove-overlay]')).toHaveLength(1);
+  doc.getElementById('save-workspace').click();
+  await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
+  const request=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')[0],html=Buffer.from(request.data,'base64').toString();
+  const restored=setup(false,html);
+  await vi.waitFor(()=>expect(restored.qa.model()?.points.length).toBe(2));
+  expect(pairs(restored.qa)).toEqual([[1.2,1],[1.6,20]]);
+  select(restored.w,'x-axis','state:pH');expect(pairs(restored.qa)).toEqual([[6.1,1],[8.2,20]]);
+  select(restored.w,'x-axis','element:Na');select(restored.w,'x-measure','ppm_solution');expect(pairs(restored.qa)).toEqual([[21,1],[25,20]]);
+  restored.w.document.querySelector('[data-remove-overlay]').click();select(restored.w,'x-axis','state:pH');expect(pairs(restored.qa)).toEqual([]);
+  select(w,'x-axis','state:pH');await qa.receiveHost({type:'download-result',id:request.id,ok:true});
+  doc.getElementById('export-csv').click();
+  const csv=()=>parent.postMessage.mock.calls.filter(([m]:any)=>m.type==='download')[1]?.[0];
+  await vi.waitFor(()=>expect(csv()).toBeDefined());
+  expect(Buffer.from(csv().data,'base64').toString()).toContain('state:pH,6.1,');
+ });
+ it('reads a v0.25.0 workspace, keeps holes, and drops invalid or mismatched X columns',async()=>{
+  const {qa,w}=setup();
+  const series='element:Na',overlay={chart:'chart-1',series,metric:'molal',cycle:1,title:'B',run,xAxis:'state:pH'};
+  const payload={...chemicalResults(),view:{axis:'state:pH',charts:[{id:'chart-1',selectedElements:[series],elementMeasure:'molal'}],overlays:[overlay]}};
+  qa.install(payload);
+  const xs=()=>qa.specs()[0].axes[0].observations.flatMap((o:any)=>o.samples.map((p:any)=>p.x));
+  expect(xs()).toEqual([6.5,8.1]);
+  qa.install({...payload,view:{...payload.view,overlays:[{...overlay,xAxis:undefined,xColumns:[['state:pH',[8,9]],null,['bogus',[1,2,3]]]}]}});
+  expect(xs()).toEqual([]);
+  select(w,'x-axis','temperature_c');expect(xs()).toEqual([100,15]);
+ });
+ it('does not reuse X coordinates if a saved run changed since the last read',async()=>{
+  const {qa,w}=await start(),msg={type:'run-curves',...chosen,cycle:1};
+  select(w,'x-axis','state:pH');await qa.receiveHost({...msg,runs:[run],axis:'state:pH',hasX:true});
+  select(w,'x-axis','temperature_c');
+  await qa.receiveHost({...msg,runs:[{...run,points:run.points.map(p=>({...p,temperature_c:p.temperature_c+10}))}]});
+  expect(qa.specs()[0].axes[0].observations[0].samples[0].x).toBe(110);
+  select(w,'x-axis','state:pH');expect(w.document.querySelectorAll('[data-observation]')).toHaveLength(0);
+ });
+ it('keeps gaps, independent axes, control flags and matched values in portable workspaces',async()=>{
+  const {qa,parent,w}=await start(),doc=w.document;
+  const msg={type:'run-curves',...chosen,cycle:1,runs:[run]};
+  await qa.receiveHost(msg);await qa.receiveHost(msg);
+  await qa.receiveHost({type:'observations',...chosen,points:[{pass:1,step:1,observed:9,controlled:true}]});
+  expect(doc.querySelectorAll('[data-observation]')).toHaveLength(3);
+  expect(doc.querySelectorAll('[data-run-curve]')).toHaveLength(1);
+  expect(doc.querySelector('[data-run-curve]').getAttribute('d')).toMatch(/^M[^L]+M[^L]+$/);
+  expect(qa.specs()[0].xhi).toBeGreaterThanOrEqual(100);expect(qa.specs()[0].xlo).toBeLessThanOrEqual(15);
+  expect(qa.specs()[0].yd[1]).toBeGreaterThanOrEqual(20);
+  expect(doc.querySelector('.legend img')).toBeNull();
+  doc.getElementById('save-workspace').click();
+  await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
+  const message=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')![0],html=Buffer.from(message.data,'base64').toString();
+  const saved=await qa.readFiles([{name:'mixed.html',size:html.length,lastModified:0,text:async()=>html}]);
+  expect(saved.view.overlays).toHaveLength(2);
+  expect(JSON.stringify(saved.view.overlays)).not.toContain('/private/');
+  expect(saved.view.overlays[1].coords).toEqual([['1:1',[{value:9,controlled:true}]]]);
+  const standalone=setup(false,html);
+  await vi.waitFor(()=>expect(standalone.w.document.querySelectorAll('[data-observation]')).toHaveLength(3));
+  expect(standalone.qa.specs()[0].yd).toEqual(qa.specs()[0].yd);
+  expect(standalone.w.document.querySelector('.legend img')).toBeNull();
+  saved.view.overlays.push({chart:'chart-1',series:'element:Na',metric:'molal',cycle:1,run:{...run,id:'bad/path'}},null);
+  qa.install(saved);expect(doc.querySelectorAll('[data-observation]')).toHaveLength(3);
+  doc.querySelector('[data-remove-overlay]').click();expect(doc.querySelectorAll('[data-observation]')).toHaveLength(1);
+ });
+ it('uses actual property pairs and rejects stale axes, stale jobs, and wrong rounds',async()=>{
+  const {qa,parent,w}=await start(),doc=w.document;
+  const msg={type:'run-curves',...chosen,cycle:1,runs:[run],hasX:true,axis:'state:pH'};
+  await qa.receiveHost(msg);select(w,'x-axis','state:pH');
+  doc.getElementById('compare-runs').click();
+  expect(parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({type:'compare-runs',xQuantity:expect.objectContaining({metric:'pH'}),needsX:true}),'*');
+  await qa.receiveHost({...msg,runKey:'previous'});await qa.receiveHost({...msg,cycle:2});
+  expect(doc.querySelectorAll('[data-observation]')).toHaveLength(0);
+  await qa.receiveHost(msg);
+  const spec=qa.specs()[0],samples=spec.axes[0].observations[0].samples;
+  expect(samples.map((p:any)=>[p.x,p.value])).toEqual([[6.5,1],[8.1,20]]);
+  expect(doc.querySelectorAll('[data-run-curve]')).toHaveLength(0);
+  const area=doc.querySelector('.hit-area'),before=w.ResultExplorer.getSnapshot().activeId;
+  area.closest('svg').getBoundingClientRect=()=>({x:0,y:0,width:spec.W,height:spec.H});
+  for(const event of ['pointermove','click'])area.dispatchEvent(new w.MouseEvent(event,{bubbles:true,clientX:samples[1].px,clientY:samples[1].py}));
+  expect(doc.getElementById('curve-tooltip').textContent).toContain('8.1');
+  expect(doc.getElementById('curve-tooltip').textContent).toContain('Mix');
+  expect(w.ResultExplorer.getSnapshot().activeId).toBe(before);
+  select(w,'x-axis','element:Na');expect(doc.querySelectorAll('[data-observation]')).toHaveLength(0);
+  doc.querySelector('[data-clear-overlays]').click();
+  expect(doc.querySelector('[data-clear-overlays]')).toBeNull();
+  doc.getElementById('undo').click();
+  select(w,'x-axis','temperature_c');expect(doc.querySelectorAll('[data-observation]')).toHaveLength(2);
+  w.Blob=Blob;await qa.receiveHost({type:'load',revision:2,runKey:'new',datasetKey:'different',data});
+  expect(doc.querySelectorAll('[data-observation]')).toHaveLength(0);
+ });
+ it('exports comparison and measured samples as independent rows without filling gaps',async()=>{
+  const {qa,parent,w}=await start();
+  await qa.receiveHost({type:'run-curves',...chosen,cycle:1,runs:[{...run,name:'=bad'}]});
+  await qa.receiveHost({type:'observations',...chosen,points:[{pass:1,step:1,observed:0,controlled:true}]});
+  w.document.getElementById('export-csv').click();
+  await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
+  const file=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')![0];
+  const lines=Buffer.from(file.data,'base64').toString().trim().split(/\r?\n/);
+  expect(lines).toHaveLength(7);
+  expect(lines[0]).toContain('source_type,source_name,comparison_id');
+  expect(lines[3]).toContain("comparison,'=bad,run-b,1,1,100,2,temperature_c,100,");
+  expect(lines[4]).toContain(",,comparison,'=bad,run-b,1,2,90,3,temperature_c,90,");
+  expect(lines[6]).toContain(',0,measurement,');expect(lines[6]).toMatch(/,true$/);
+ });
 });

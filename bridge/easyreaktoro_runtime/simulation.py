@@ -41,15 +41,20 @@ def is_water(record):
     return phase_of(record) == "aqueous" and record.get("charge") == 0 and record.get("composition") == {"H": 2, "O": 1}
 
 
+def unavailable_reason(record, ambiguous):
+    phase = phase_of(record)
+    return ("草稿物种不能参与计算" if record.get("disabled") else
+            "存在同名记录，请先在数据库中消除名称歧义" if ambiguous else
+            "非水液相（Liquid）尚未接入模拟；不能当作水相或纯矿物使用" if record.get("state") == "Liquid" else
+            f"尚未支持此聚集态：{record.get('state', '未指定')}" if phase is None else "")
+
+
 def catalog(records):
     counts = Counter(x["name"] for x in records)
     items = []
     for record in records:
         phase = phase_of(record)
-        reason = ("草稿物种不能参与计算" if record.get("disabled") else
-                  "存在同名记录，请先在数据库中消除名称歧义" if counts[record["name"]] > 1 else
-                  "非水液相（Liquid）尚未接入模拟；不能当作水相或纯矿物使用" if record.get("state") == "Liquid" else
-                  f"尚未支持此聚集态：{record.get('state', '未指定')}" if phase is None else "")
+        reason = unavailable_reason(record, counts[record["name"]] > 1)
         param = record.get("activity_parameters") or {}
         size = None
         if param.get("model") == "extended-debye-huckel" and "ion_size_angstrom" in param:
@@ -84,6 +89,17 @@ def catalog(records):
 
 def normalize_config(raw, records, source):
     require(isinstance(raw, dict), "SIMULATION_INPUT", "error.simulationInput", "模拟设置必须是对象")
+    from .analysis import project_info
+    project_info(raw.get('project'))
+    if raw.get('calculation_type') == 'predominance':
+        from .simulation_diagram import validate_diagram, base_config
+        validate_diagram(raw, records)
+        normalized, audit = normalize_config(base_config(raw), records, source)
+        cfg = copy.deepcopy(raw)
+        for key in ('water_species', 'bootstrap', 'balance_tolerance_mol', 'allow_database_defaults', 'allow_recorded_assignments'):
+            cfg[key] = normalized[key]
+        return cfg, audit
+    require(raw.get('calculation_type') in (None, 'reaction'), 'SIMULATION_INPUT', 'error.simulationInput', 'Unknown calculation type / 计算类型无效。')
     from .simulation_schedule import missing_amount
     cfg = migrate_config(raw)
     cfg["name"] = str(cfg.get("name", "平衡模拟")).strip()[:100] or "平衡模拟"
@@ -229,6 +245,9 @@ def required_records(records, selected):
     for row in records:
         if not row.get("disabled"):
             index.setdefault(row["name"], []).append(row)
+    for name in selected:
+        require(len(index.get(name, [])) == 1, "SIMULATION_DEPENDENCY", "error.simulationInput",
+                f"缺失或存在多个同名物种：{name}")
     seeds = [index[name][0] for name in selected]
     result, missing, cycles = _closure(index, seeds)
     require(not missing and not cycles, "SIMULATION_DEPENDENCY", "error.simulationInput", f"标准态依赖不完整或有歧义：{missing or cycles}")
@@ -244,6 +263,10 @@ class Simulation:
         self.r, self.np, self.progress = r, np, progress
         self.cfg, self.audit = normalize_config(snapshot["config"], snapshot["records"], snapshot["source"])
         self.original_config = copy.deepcopy(self.cfg)
+        self.diagram = self.cfg.get('diagram') if self.cfg.get('calculation_type') == 'predominance' else None
+        if self.diagram:
+            from .simulation_diagram import base_config
+            self.cfg, self.audit = normalize_config(base_config(self.cfg), snapshot['records'], snapshot['source'])
         self.loop_plan = LoopPlan(self.cfg) if self.cfg.get('schedule') or self.cfg.get('loops') else None
         self.cfg = execution_config(self.cfg, self.loop_plan)
         self.source = snapshot["source"]
@@ -254,6 +277,9 @@ class Simulation:
                 point["_inner"] = index
         from .simulation_constraints import reference_species, ConstraintEngine
         database_species = list(dict.fromkeys([*cfg["species"], *reference_species(cfg)]))
+        if self.diagram:
+            from .simulation_diagram import active_conditions
+            database_species = list(dict.fromkeys(database_species + [c['species'] for c in active_conditions(self.diagram) if c['variable'] == 'fugacity']))
         if self.source["kind"] == "official":
             from .service import _database, official_record
             self.database = _database(self.source["group"], self.source["name"])
@@ -320,6 +346,9 @@ class Simulation:
         self.process_balance = []
         self.warnings = set()
         self.constraints = ConstraintEngine(self)
+        if self.diagram:
+            from .simulation_diagram import DiagramConstraints
+            self.constraints = DiagramConstraints(self, self.diagram)
 
     def vector(self, amounts):
         return self.np.array([amounts.get(n, 0) for n in self.names], dtype=float)
@@ -361,7 +390,7 @@ class Simulation:
             try:
                 result = solver.solve(work, conditions)
                 if not result.succeeded():
-                    directions = [row["titrant"] for row, _ in active_constraints if row["kind"] == "ph" and row["exchange"] == "add_only"]
+                    directions = [row["titrant"] for row, _ in active_constraints if row["kind"] == "ph" and row.get("exchange") == "add_only"]
                     if len(directions) == 1:
                         from .simulation_constraints import source_location
                         row = next(row for row, _ in active_constraints if row['kind'] == 'ph')
@@ -459,6 +488,9 @@ class Simulation:
         return {"summary": summary, "species": rows, "balances": balances, **({"constraints": [{**common, **row} for row in constraints]} if self.constraints.rows else {})}
 
     def run(self, emit):
+        if self.diagram:
+            from .simulation_diagram import run_diagram
+            return run_diagram(self, emit)
         cfg = self.cfg
         inventory = ProcessInventory(self)
         run_index = 0
@@ -502,7 +534,9 @@ class Simulation:
         loop_metadata = {'loop_axes': inventory.loops.metadata(), 'field_info': inventory.loops.field_info()} if inventory.loops else {}
         from .simulation_constraints import field_info
         loop_metadata["field_info"] = {**loop_metadata.get("field_info", {}), **field_info(cfg)}
-        return {**loop_metadata, "config": getattr(self, 'original_config', cfg), "ion_size_audit": self.audit, "process_balance": self.process_balance,
+        from .elements import build_element_basis
+        return {**loop_metadata, "element_basis": build_element_basis(self),
+                "config": getattr(self, 'original_config', cfg), "ion_size_audit": self.audit, "process_balance": self.process_balance,
                 "warnings": sorted(self.warnings), "dynamic_parameter_evaluations": len(self.dynamic.cache) if self.dynamic else 0,
                 "species_count": len(self.names), "runtime_version": self.r.__version__,
                 "method": "Sequential constrained Gibbs-energy minimization with explicitly allocated material flows",

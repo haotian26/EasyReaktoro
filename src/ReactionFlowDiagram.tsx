@@ -39,7 +39,7 @@ export function ReactionFlowDiagram(props:Props){
  </section>;
 }
 
-function FlowAnnotations({annotations=[],onSelect,onEditOverride}:{annotations?:FlowAnnotation[];onSelect:(inner:number,outer:number)=>void;onEditOverride?:(id:string)=>void}){
+export function FlowAnnotations({annotations=[],onSelect,onEditOverride}:{annotations?:FlowAnnotation[];onSelect:(inner:number,outer:number)=>void;onEditOverride?:(id:string)=>void}){
  useLanguage();if(!annotations.length)return null;
  return <div className="flow-overview__exceptions reaction-flow__local-conditions"><details open={annotations.length<=4}><summary>{tr(`${annotations.length} 组单独条件`,englishCount(annotations.length,'set of local conditions','sets of local conditions'))}</summary><ul>{annotations.map(annotation=><li key={annotation.id}>{annotation.at?<button type="button" onClick={()=>onSelect(annotation.at!.inner,annotation.at!.outer)}><span>{annotation.label}</span><small>{annotation.detail}</small></button>:onEditOverride?<button type="button" className="reaction-flow__inactive-condition" onClick={()=>onEditOverride(annotation.id)}><span>{annotation.label}</span><small>{annotation.detail}</small><small>{tr('本次不生效 · 条件已保留','Not applied in this run · condition retained')}</small><b>{tr('编辑条件','Edit conditions')}</b></button>:<div className="reaction-flow__inactive-condition"><span>{annotation.label}</span><small>{annotation.detail}</small><small>{tr('本次不生效 · 条件已保留','Not applied in this run · condition retained')}</small></div>}</li>)}</ul></details></div>;
 }

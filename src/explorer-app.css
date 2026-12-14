@@ -73,9 +73,50 @@ body[data-easyreaktoro] .navigation #x-measure{max-width:155px}
 body[data-easyreaktoro] .browse-line{flex-wrap:wrap;row-gap:6px}
 body[data-easyreaktoro] .browse-line>input{flex-basis:80px}
 body[data-easyreaktoro] .navigation>.row:first-child{min-width:0}
+@media(max-height:680px){
+ body[data-easyreaktoro] .navigation{gap:3px 10px;padding-block:5px}
+ body[data-easyreaktoro] .chart-scroll{padding-block:6px}
+ body[data-easyreaktoro] .chart-toolbar{margin-bottom:5px}
+ body[data-easyreaktoro] .figure-head{padding-block:4px}
+ body[data-easyreaktoro] .figure-settings summary{padding-block:3px}
+ body[data-easyreaktoro] .axis-controls{padding-top:4px}
+}
 body[data-easyreaktoro] .navigation>.row:first-child>label{max-width:100%;flex-wrap:wrap}
 body[data-easyreaktoro] .figure-head{flex-wrap:wrap;gap:5px}
 body[data-easyreaktoro] .figure-title{min-width:100px}
 @media(max-width:760px){body[data-easyreaktoro] #results-home span{display:none}body[data-easyreaktoro] .dataset strong{max-width:110px}body[data-easyreaktoro] .chart-toolbar>.row{flex-wrap:wrap}body[data-easyreaktoro] .scrubber{grid-template-columns:52px 26px minmax(50px,1fr) 26px minmax(54px,80px);gap:5px}body[data-easyreaktoro] .browse-controls{grid-column:1/-1;grid-row:3;justify-self:start}body[data-easyreaktoro] .playback-options{grid-column:4/-1;grid-row:3}body[data-easyreaktoro] .playback-options{justify-self:end}body[data-easyreaktoro] .playback-options>div{max-width:calc(100vw - 24px)}}
 /* English condition names need more room than the compact Chinese labels. */
 html[lang=en] body[data-easyreaktoro] .browse-controls select{max-width:145px}
+
+/* Keep field names legible when either panel is narrowed by the user. */
+body[data-easyreaktoro] .library{container-type:inline-size;overflow:auto}
+body[data-easyreaktoro] .library .tabs{justify-content:space-between;gap:4px 8px}
+body[data-easyreaktoro] .library .tabs button{padding:6px 0;white-space:normal;overflow-wrap:anywhere}
+body[data-easyreaktoro] .library .library-list{min-height:72px}
+body[data-easyreaktoro] .library .library-bottom{font-size:11px;line-height:1.5}
+body[data-easyreaktoro] .chart-toolbar>.row,.empty-field-actions{flex-wrap:wrap;max-width:100%}
+body[data-easyreaktoro] .chart-toolbar>.row:first-child{gap:5px}
+body[data-easyreaktoro] .navigation .axis-settings[open]{flex-basis:100%}
+body[data-easyreaktoro] .inspector details>summary{font-size:12px}
+body[data-easyreaktoro] .navigation #x-measure{max-width:min(232px,100%)}
+body[data-easyreaktoro] .figure-settings summary,body[data-easyreaktoro] .legend button{font-size:12px}
+@container (max-width:219px){
+ body[data-easyreaktoro] .library .tabs{gap:0;justify-content:flex-start}
+ body[data-easyreaktoro] .library .tabs button{flex:1 1 100%;text-align:left;border-bottom:0;padding:4px 2px}
+ body[data-easyreaktoro] .library .tabs button.active{background:var(--pale)}
+}
+
+/* Keep both map axes in view, with the selected node alongside on laptop screens. */
+@media (min-width:900px){
+ body[data-easyreaktoro] .diagram-result{padding:14px 18px}
+ body[data-easyreaktoro] .diagram-result-head{gap:8px;margin-bottom:10px}
+ body[data-easyreaktoro] .diagram-result-head h2{font-size:16px;margin-bottom:2px}
+ body[data-easyreaktoro] .diagram-result-body{grid-template-columns:minmax(0,1fr) clamp(235px,25vw,310px);gap:18px}
+ body[data-easyreaktoro] .diagram-point{border-left:1px solid var(--line);border-top:0;padding:0 0 0 16px}
+ body[data-easyreaktoro] .diagram-conditions{padding:7px 0;margin-bottom:10px}
+ body[data-easyreaktoro] .diagram-switch{padding:6px 18px}
+ body[data-easyreaktoro] .diagram-map svg{max-height:max(330px,calc(100vh - 255px));background:var(--surface)}
+ body[data-easyreaktoro] .diagram-map svg text{font-size:clamp(14px,calc(30px - 1.6vh),20px)}
+ body[data-easyreaktoro] .diagram-map svg text[text-anchor=end]{font-size:clamp(13px,calc(22px - .8vh),17px)}
+ body[data-easyreaktoro] .diagram-legend{justify-content:center}
+}

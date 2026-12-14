@@ -2914,3 +2914,53 @@ html[lang="en"] .app-commandbar .sim-name{min-width:120px}
 html[lang="en"] .app-commandbar .sim-name input{text-overflow:ellipsis}
 html[lang="en"] .sim-toolbar-actions>.primary{white-space:nowrap}
 @media(max-width:1280px){html[lang="en"] .sim-save-state{display:none}html[lang="en"] .sim-history-trigger>span{display:none}}
+
+.species-source {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  margin: 0 0 18px;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.species-source > :first-child { grid-column: 1 / -1; }
+.species-source dt, .species-source small { font-size: 13px; color: var(--muted); }
+.species-source dd { margin: 5px 0 0; min-height: 1.45em; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.species-source small { display: inline-block; margin-inline-start: 8px; }
+.species-source dd, .reference-list article { overflow-wrap: anywhere; user-select: text; }
+.source-field { margin-bottom: 14px; }
+.parameter-grid.imported-parameters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr)); }
+.parameter-grid.imported-parameters > label { grid-template-columns: minmax(0, 1fr) minmax(min(100%, 180px), 1.4fr); }
+.imported-parameters span { overflow-wrap: anywhere; }
+.imported-parameters input { min-width: 0; font-variant-numeric: tabular-nums; }
+fieldset.mrb-fit-editor { min-width: 0; margin-inline: 0; border: 0; padding: 0; }
+.reaction-summary { overflow-wrap: anywhere; }
+
+.record-links {display:grid; gap:16px; font-size:13px; line-height:1.55}
+.record-links p {margin:0; color:var(--muted)}
+.record-links section {padding:14px; border:1px solid var(--line); border-radius:10px; min-width:0}
+.record-links h3 {display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:14px; margin:0 0 10px}
+.record-links h3 span {color:var(--accent); font-variant-numeric:tabular-nums}
+.record-links details {border-top:1px solid var(--line); padding:8px 0 0; margin-top:8px}
+.record-links summary {color:var(--muted); cursor:pointer}
+.record-links ul {list-style:none; margin:8px 0 0; padding:0}
+.record-links li {overflow-wrap:anywhere; padding:4px 0; user-select:text}
+
+.portable-export {min-width:0; display:grid; gap:10px; margin:8px 0 14px; padding:14px; background:var(--surface-soft); border:1px solid var(--line); border-radius:10px; font-size:13px; line-height:1.5}
+.portable-controls,.portable-export label {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.portable-controls {justify-content:space-between}
+.portable-export input[type=checkbox] {width:15px; height:15px; margin:0; flex-shrink:0; accent-color:var(--accent)}
+.portable-export .portable-list {max-height:140px; overflow:auto; border-radius:6px; padding:6px 10px; background:var(--surface); overflow-wrap:anywhere}
+.portable-list label {padding:4px 0; cursor:pointer; flex-wrap:nowrap}
+.portable-review summary {cursor:pointer; color:var(--accent); padding:5px 0}
+.portable-export small {font-size:12px; color:var(--muted)}
+.portable-export [role=alert] {color:var(--danger)}
+.modal.wide:has(.export-format) {width:min(640px,calc(100vw - 44px));overflow-y:auto}
+.export-format {display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-weight:600; font-size:13px; margin-bottom:12px}
+.export-format select {flex:1; font-weight:500}
+.modal.wide:has(.export-format) .modal-actions {position:sticky; bottom:-21px; background:var(--surface); padding:12px 0 16px; margin:0 0 -16px}
+.modal.wide:has(.export-format) > header {margin-bottom:4px}
+@media(max-height:730px){.portable-export .portable-list {max-height:100px} .portable-review summary {padding:3px 0}}
+.portable-list label span {min-width:0; overflow-wrap:anywhere}
+.portable-export input[type=search] {width:100%; min-width:0}

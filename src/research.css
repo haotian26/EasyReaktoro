@@ -1,0 +1,85 @@
+.research-panel,.research-panel *{box-sizing:border-box}
+.research-panel{display:flex;flex-direction:column;gap:12px;min-width:0;color:var(--text);font-size:13px;line-height:1.45;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;container-type:inline-size}
+.species-compare>.property-tab{overflow:auto;min-height:0;padding:3px 7px 8px 3px}
+.research-panel>*{flex-shrink:0;min-width:0}
+.research-panel small,.research-panel dt,.research-notes,.research-empty{font-size:12px;color:var(--muted)}
+.research-fields,.project-editor label,.research-paste,.research-fields label{display:grid;gap:5px;min-width:0;align-content:start}
+.research-fields{grid-template-columns:1.36fr 1fr 1fr 1fr 1.22fr .8fr;gap:10px;align-items:end}
+.research-fields.measurement-fields{grid-template-columns:1fr 1.35fr 1.35fr}
+.research-panel label{color:var(--muted);font-weight:550;font-size:12px}
+.research-panel :is(input:not([type="checkbox"],[type="range"]),select,textarea){
+  color:var(--text);background-color:var(--surface);font-size:13px;line-height:1.4;font-weight:450;
+  border:1px solid var(--line-strong);border-radius:7px;min-width:0;width:100%;padding:7px 9px;height:35px;text-overflow:ellipsis
+}
+.research-panel textarea{height:auto;min-height:64px;resize:vertical;font-family:inherit;line-height:1.5}
+.research-panel .research-paste textarea{font-family:ui-monospace,monospace;min-height:68px;height:72px}
+.research-panel :is(input,select,button,textarea,summary):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.research-heading,.research-actions,.research-actions label,.research-export,.research-legend,.research-legend button,.research-cursor,.research-stats{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.research-heading{justify-content:space-between;margin:16px 0 8px}
+.research-heading .section-caption{margin:0}
+.research-heading button,.research-actions button{min-height:32px;font-size:13px;gap:6px}
+.research-actions label{color:var(--text);font-size:13px;cursor:pointer;gap:6px}
+.research-spacer{flex:1}
+.research-actions select{width:auto;max-width:min(380px,100%)}
+.research-plot{padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.research-plot svg{width:100%;height:auto;display:block;touch-action:pan-y;max-height:335px}
+.research-plot svg text{fill:var(--text);font:12px system-ui,sans-serif}
+.research-plot.parity svg text{font-size:13px}
+.research-cursor{gap:10px;margin:7px 0 3px;flex-wrap:nowrap;color:var(--muted);white-space:nowrap;font-size:12px}
+.research-cursor b{color:var(--text);min-width:87px}
+.research-cursor input[type=range]{min-width:50px;flex:1;accent-color:var(--accent);margin:0;height:24px;padding:0}
+.research-legend{justify-content:center;margin-top:6px;font-size:12px;gap:6px}
+.research-legend button{border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);color:var(--text);min-height:30px;padding:4px 8px;font-size:12px;max-width:100%}
+.research-legend i{height:3px;width:16px;border-radius:3px}
+.research-legend button[aria-pressed=false]{text-decoration:line-through;opacity:.65}
+.research-notes:empty{display:none}
+.research-warning{color:var(--danger)}
+.research-control-note{color:var(--muted)}
+.research-panel details>summary{cursor:pointer}
+.research-summary{border-bottom:1px solid var(--line);padding-bottom:10px}
+.research-summary summary{color:var(--muted)}
+.research-summary dl>div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;padding:5px 0}
+.research-summary dd{margin:0;white-space:pre-wrap}
+.research-stats{gap:5px 16px;margin-bottom:8px}
+.research-stats strong{color:var(--accent)}
+.research-comparison.with-plot{display:grid;grid-template-columns:minmax(320px, .9fr) minmax(0,1.1fr);gap:15px;align-items:start}
+.research-table{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.research-table table{border-collapse:collapse;width:100%;font-size:12px;table-layout:auto}
+.research-table :is(td,th){padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.research-table td.research-warning{white-space:normal}
+.research-table th{position:sticky;top:0;background:var(--surface-soft);color:var(--muted);font-weight:550}
+.sim-results-page .sim-runbar,.sim-results-page .sim-runbar>.sim-inline{flex-wrap:wrap;min-width:0;row-gap:5px}
+.sim-results-page .sim-runbar{flex-shrink:0}
+@container (max-width:820px){
+  .research-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .research-fields.measurement-fields{grid-template-columns:1fr 1.5fr}
+  .research-fields.measurement-fields label:nth-child(3){grid-column:1/-1}
+  .research-comparison.with-plot{grid-template-columns:1fr}
+  .research-plot.parity{max-width:520px;margin:auto;width:100%}
+}
+@container (max-width:540px){
+  .research-fields,.research-fields.measurement-fields{grid-template-columns:1fr 1fr}
+  .research-actions select{max-width:100%}
+  .research-summary dl>div{grid-template-columns:1fr;gap:3px}
+}
+.modal.wide:has(.project-editor){width:min(625px,calc(100vw - 44px))}
+.modal:has(.research-panel)>header h2{overflow-wrap:anywhere;min-width:0}
+.modal:has(.research-panel)>header button{flex-shrink:0}
+.research-legend button:disabled{cursor:default;opacity:1}
+.research-plot.parity svg text{font-size:12.5px}
+.research-panel.research-analysis .measurement-fields:not(:has(label:nth-child(3))){grid-template-columns:1fr 1.5fr}
+.research-analysis .research-actions{margin-top:-4px}
+@media (max-height:740px){
+  .research-panel{gap:8px}
+  .research-panel textarea{min-height:52px}
+  .research-panel .research-paste textarea{min-height:56px;height:60px}
+  .research-curves .research-plot svg{max-height:235px}
+  .research-plot{padding:7px 10px}
+  .research-plot.parity svg{max-height:200px}
+  .modal.wide:has(.research-panel)>header{margin-bottom:6px;padding-bottom:8px}
+}
+.research-panel .research-actions>small{max-width:100%}
+.record-usage{padding:12px 0 15px;border-bottom:1px solid var(--line);margin-bottom:14px;gap:8px}
+.record-usage summary{cursor:pointer}.record-usage details[open]{padding-bottom:7px}
+.analysis-source>summary{color:var(--muted);font-size:12px}
+.analysis-source[open]>summary{margin-bottom:8px}

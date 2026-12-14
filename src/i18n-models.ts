@@ -4,7 +4,7 @@ import {getLanguage,registerMessages,translateMessage} from './i18n';
 // Scientific record contents, parameter values, identifiers, and units are untouched.
 const modelMessages:Record<string,string>={
  '转换标准态模型':'Converted standard-state model',
- '保留来源方程、分段热容、相变及参考态约定的版本化模型；可计算，可修改备注和活度参数，当前不提供方程参数编辑器。':'Preserves the source equations, piecewise heat capacities, phase transitions, and reference-state conventions. Calculations are supported. You can edit notes and activity parameters; equation parameters cannot be edited here.',
+ '保留来源方程、分段热容、相变和参考态约定。':'Preserves the source equations, piecewise heat capacities, phase transitions and reference states.',
  'Reaktoro 数据':'Reaktoro data',
  '使用数据库已有的热力学参数。可以选取已有物种，不支持在这里新建此类模型。':'Uses thermodynamic parameters already in the database. Select an existing species; this model cannot be created from scratch here.',
  '根据形成反应的平衡常数模型和依赖物种计算目标物种标准态性质。':'Calculates the target species’ standard-state properties from its formation-reaction equilibrium constant and the properties of the required species.',

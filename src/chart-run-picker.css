@@ -1,0 +1,22 @@
+.chart-run-picker {
+  position:fixed; margin:0; padding:0; width:min(380px,95vw); max-height:calc(100vh - 20px);
+  border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--text);
+  box-shadow:0 10px 36px #10204226;
+}
+.chart-run-picker::backdrop { background:transparent }
+.chart-run-picker section { padding:12px 16px; display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.chart-run-picker :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.chart-run-picker header { font-size:14px }
+.chart-run-picker p { margin:0; font-size:13px; overflow-wrap:anywhere; line-height:1.45 }
+.chart-run-target { display:flex; align-items:center; justify-content:space-between; gap:6px; color:var(--muted); overflow-wrap:anywhere; font-size:12px }
+.chart-run-target span { white-space:nowrap }
+.chart-run-target select { min-width:0; max-width:100% }
+.chart-run-list { max-height:min(32vh,260px); overflow:auto; border-block:1px solid var(--line); padding-block:4px }
+.chart-run-list label { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:9px; row-gap:3px; align-items:center; padding:7px 6px; border-radius:6px; font-size:13px; overflow-wrap:anywhere; cursor:pointer }
+.chart-run-list label:hover { background:var(--surface-soft) }
+.chart-run-list input { margin:0; accent-color:var(--accent) }
+.chart-run-list small { grid-column:2; color:var(--muted); font-size:11px }
+.chart-run-picker section>.text-btn { justify-self:start }
+.chart-run-picker footer { border-top:1px solid var(--line); padding-top:10px }
+.chart-run-picker :is(.text-btn,.primary) { font-size:12px }
+.chart-run-picker .primary { padding:6px 10px }

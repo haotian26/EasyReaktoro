@@ -2,6 +2,7 @@
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {SIMULATION_DEFAULTS,RESULT_DEFAULTS} from './workbench-preferences';
+import {EditImpact} from './RecordUsage';
 import {DEFAULT_CONFIG} from './simulation-types';
 import App, {HomePage, DatabaseLibrary, NewDatabase, ImportDialog, ExportDialog, SpeciesEditor, ModelParameterTable, normalizePreferences, DependencyReport} from './AppV3';
 
@@ -95,6 +96,19 @@ describe('workflow regressions',() => {
     fireEvent.click(screen.getByRole('button',{name:'继续编辑'}));expect(onClose).not.toHaveBeenCalled();expect((screen.getByLabelText('species 名称') as HTMLInputElement).value).toBe('Unfinished species');
     act(()=>requestExit());expect(screen.getByRole('alertdialog').textContent).toContain('确定退出');fireEvent.click(screen.getByRole('button',{name:'放弃修改并退出'}));expect(onExit).toHaveBeenCalledOnce();
   });
+  it('counts linked settings and runs without duplicating paths or treating workspaces as runs',async()=>{
+    const base=handler;
+    handler=(cmd,args)=>{
+      if(cmd==='simulation_history')return args.payload.action==='list'?
+        {directory:'/models',entries:[{id:'my-model'},{id:'../invalid'}],unreadable:0}:
+        {entries:[{kind:'run',path:'/runs/a'},{kind:'run',path:'/runs/a'},{kind:'workspace',path:'/workspace'}]};
+      if(cmd==='simulation_call')return {matches:[{result:false},{result:true}],skipped:0,unreadable:[]};
+      return base(cmd,args);
+    };
+    render(<EditImpact handleId="local" name="H2"/>);
+    await screen.findByText('关联模拟 1 · 结果 1');
+    expect(mocks.invoke).toHaveBeenCalledWith('simulation_call',{payload:{action:'record_usage',handle_id:'local',name:'H2',paths:['/models/my-model.json','/runs/a']}});
+  });
   it('custom model details use registry labels and units',()=>{
     render(<ModelParameterTable value={{G298:-1000}} definition={{parameters:[{name:'G298',label:'G°(298.15 K)',unit:'J/mol'}]} as any}/>);
     expect(screen.getByText('G°(298.15 K)')).toBeTruthy();expect(screen.getByText('J/mol')).toBeTruthy();
@@ -144,7 +158,7 @@ describe('workflow regressions',() => {
     fireEvent.click(screen.getByRole('button',{name:'选择组成元素'}));const query=screen.getByRole('textbox',{name:'查找元素'});fireEvent.change(query,{target:{value:'氧'}});expect(screen.getByText('1 个匹配')).toBeTruthy();
     fireEvent.keyDown(query,{key:'Enter'});expect(screen.getByRole('button',{name:'O 氧'}).getAttribute('aria-pressed')).toBe('true');
     fireEvent.keyDown(query,{key:'Enter'});fireEvent.click(screen.getByRole('button',{name:'清除搜索'}));fireEvent.click(screen.getByRole('button',{name:'使用这些元素'}));
-    const scroll=vi.fn();Object.defineProperty(document.getElementById('editor-references'),'scrollIntoView',{value:scroll,configurable:true});fireEvent.click(screen.getByRole('button',{name:'文献与备注'}));expect(scroll).toHaveBeenCalled();
+    const scroll=vi.fn();Object.defineProperty(document.getElementById('editor-references'),'scrollIntoView',{value:scroll,configurable:true});fireEvent.click(screen.getByRole('button',{name:'来源与文献'}));expect(scroll).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:'取消'}));expect(onClose).toHaveBeenCalled();expect(screen.queryByText(/确定放弃吗/)).toBeNull();
   });
   it('confirmed import exposes dirty summary before returning to the workspace',async()=>{
@@ -211,7 +225,7 @@ describe('workflow regressions',() => {
   });
   it('managing databases retains the dirty workspace',async()=>{
     await openCurrent();fireEvent.click(screen.getByRole('button',{name:'主页'}));
-    fireEvent.click(screen.getByRole('button',{name:/数据库与 species 管理.*按名称/}));
+    fireEvent.click(screen.getByRole('button',{name:'数据库与 species 管理'}));
     fireEvent.click(screen.getByRole('button',{name:'数据库'}));
     await screen.findByRole('heading',{name:'lab'});expect(screen.getByText('未保存')).toBeTruthy();
     expect(mocks.invoke.mock.calls.filter(([cmd])=>cmd==='database_close')).toHaveLength(0);
@@ -244,7 +258,7 @@ describe('workflow regressions',() => {
     await openCurrent();fireEvent.click(screen.getByRole('button',{name:/A H.*水溶液/}));await waitFor(()=>expect((screen.getByRole('button',{name:'编辑'}) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.change(screen.getByLabelText('试算温度 (°C)'),{target:{value:'-274'}});fireEvent.click(screen.getByRole('button',{name:'计算标准热力学性质'}));
     await screen.findByText(/高于 −273.15 °C/);expect(mocks.invoke.mock.calls.filter(([cmd])=>cmd==='species_evaluate')).toHaveLength(0);
-    expect(document.querySelectorAll('.detail-card sub').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.inspector-title sub').length).toBeGreaterThan(0);
   });
   it('defaults database trials to Celsius and bar while sending Kelvin and Pascal to the evaluator',async()=>{
     const original=handler;handler=(cmd,args)=>cmd==='species_evaluate'?{properties:{G0:-1234.56789123},units:{G0:'J/mol'}}:original(cmd,args);
@@ -288,8 +302,34 @@ describe('workflow regressions',() => {
     mocks.open.mockResolvedValue('/test/bad.yaml');handler=()=>{throw new Error('YAML 结构无效');};render(<ImportDialog summary={summary} onClose={()=>{}} onDone={()=>{}}/>);
     fireEvent.click(screen.getByRole('button',{name:'Reaktoro YAML'}));await screen.findByText(/YAML 结构无效/);expect((screen.getByRole('button',{name:'导入所选记录'})as HTMLButtonElement).disabled).toBe(true);
   });
+  it('binds a reviewed selection to the portable export and blocks local paths',async()=>{
+    const onDone=vi.fn();
+    mocks.save.mockResolvedValue('/test/share.rtdb');
+    handler=(cmd,args)=>{
+      if(cmd==='species_options')return {items:rows};
+      if(cmd==='export_portable'){
+        if(args.path)return {output_path:args.path};
+        return {token:'token-A', selection_count:args.names?.length??2,export_count:2,
+          dependencies:args.names?['B']:[],local_paths:args.names?[]:['A'],sensitive:[],no_reference:[],calibrations:[]};
+      }
+      return {};
+    };
+    render(<ExportDialog summary={summary} onClose={()=>{}} onDone={onDone}/>);
+    expect((screen.getByLabelText('导出格式') as HTMLSelectElement).value).toBe('portable');
+    await screen.findByText(/含本机路径/);
+    const submit=screen.getByRole('button',{name:'选择位置并导出'}) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('导出范围'),{target:{value:'pick'}});
+    fireEvent.click(await screen.findByRole('checkbox',{name:'A'}));
+    await screen.findByText(/已选 1 · 自动补齐依赖 1/);
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(()=>expect(onDone).toHaveBeenCalledWith({output_path:'/test/share.rtdb'}));
+    expect(mocks.invoke).toHaveBeenCalledWith('export_portable',{handleId:'local',names:['A'],token:'token-A',includeCalibration:false,path:'/test/share.rtdb'});
+  });
   it('export validates user grid before opening a save panel',async()=>{
     render(<ExportDialog summary={summary} onClose={()=>{}} onDone={()=>{}}/>);
+    fireEvent.change(screen.getByLabelText('导出格式'),{target:{value:'interpolation'}});
     fireEvent.change(screen.getByLabelText('温度点数'),{target:{value:'1'}});fireEvent.click(screen.getByRole('button',{name:'选择位置并导出'}));
     await screen.findByRole('alert');expect(mocks.save).not.toHaveBeenCalled();
   });
@@ -305,14 +345,14 @@ describe('workflow regressions',() => {
 describe('first-use navigation and searchable catalog',()=>{
   it('returns to simulation after choosing a database for that purpose',async()=>{
     render(<App/>);await screen.findByText('Reaktoro 2.13.0 已连接');
-    fireEvent.click(screen.getByRole('button',{name:/构建平衡计算/}));
+    fireEvent.click(screen.getByRole('button',{name:'新建模拟'}));
     await screen.findByText('为模拟选择数据库 · 打开后继续设置化学体系');
     fireEvent.click(screen.getByRole('button',{name:/lab.*打开数据库/}));
     await screen.findByRole('tab',{name:/系统 species/});expect(screen.queryByRole('heading',{name:'lab'})).toBeNull();
   });
   it('clears the selection intent when leaving the database picker',async()=>{
     render(<App/>);await screen.findByText('Reaktoro 2.13.0 已连接');
-    fireEvent.click(screen.getByRole('button',{name:/构建平衡计算/}));await screen.findByText('为模拟选择数据库 · 打开后继续设置化学体系');
+    fireEvent.click(screen.getByRole('button',{name:'新建模拟'}));await screen.findByText('为模拟选择数据库 · 打开后继续设置化学体系');
     fireEvent.click(screen.getByRole('button',{name:'主页'}));fireEvent.click(screen.getByRole('button',{name:/lab \/test\/lab.rtdb/}));
     await screen.findByRole('heading',{name:'lab'});expect(screen.queryByRole('tab',{name:/系统 species/})).toBeNull();
   });
@@ -436,6 +476,53 @@ describe('home simulation access',()=>{
   fireEvent.click(resume);await waitFor(()=>expect((screen.getByLabelText('模拟名称') as HTMLInputElement).value).toBe('Last selected simulation'));
   expect(mocks.invoke.mock.calls.some(([cmd,args])=>cmd==='rtdb_open'&&args.path==='/test/selected.rtdb')).toBe(true);expect(mocks.invoke.mock.calls.some(([cmd,args])=>cmd==='rtdb_open'&&args.path==='/test/newer.rtdb')).toBe(false);expect(mocks.open).not.toHaveBeenCalled();expect(screen.queryByText('为模拟选择数据库 · 打开后继续设置化学体系')).toBeNull();expect(screen.getByRole('button',{name:'新建模拟'})).toBeTruthy();
  });
+ it('starts fresh with the default database and leaves the resumable model alone',async()=>{
+  provideHistory();
+  const original=handler;
+  handler=(cmd,args)=>cmd==='settings_load'?{...preferences,default_database:selected.database}:original(cmd,args);
+  render(<App/>);
+  await screen.findByRole('button',{name:/继续上次模拟.*Last selected simulation/});
+  fireEvent.click(screen.getByRole('button',{name:'新建模拟'}));
+  await screen.findByRole('tab',{name:/系统 species/});
+  const writes=()=>mocks.invoke.mock.calls.filter(([cmd,args])=>cmd==='simulation_history'&&args.payload.action==='write');
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  const created=writes()[0][1].payload.document;
+  expect(created.config.name).toBe(DEFAULT_CONFIG.name);
+  expect(created.id).not.toBe(selected.id);
+  expect(created.database.path).toBe(selected.database.path);
+  await waitFor(()=>expect((screen.getByLabelText('模拟名称') as HTMLInputElement).value).toBe(DEFAULT_CONFIG.name));
+  expect(mocks.open).not.toHaveBeenCalled();
+ });
+ it('creates one model when the default database has no previous simulations',async()=>{
+  provideHistory();
+  const original=handler;
+  handler=(cmd,args)=>cmd==='settings_load'?{...preferences,default_database:{kind:'rtdb',path:'/test/fresh.rtdb'}}:original(cmd,args);
+  render(<App/>);
+  await screen.findByRole('button',{name:/继续上次模拟.*Last selected simulation/});
+  fireEvent.click(screen.getByRole('button',{name:'新建模拟'}));
+  await screen.findByRole('tab',{name:/系统 species/});
+  await waitFor(()=>expect((screen.getByLabelText('模拟名称') as HTMLInputElement).value).toBe(DEFAULT_CONFIG.name));
+  const writes=()=>mocks.invoke.mock.calls.filter(([cmd,args])=>cmd==='simulation_history'&&args.payload.action==='write');
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  const processTab=screen.getByRole('tab',{name:/计算流程/}) as HTMLButtonElement;
+  await waitFor(()=>expect(processTab.disabled).toBe(false));
+  fireEvent.click(processTab);
+  await screen.findByText('单点平衡');
+  expect(processTab.getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('button',{name:'数据库'}));
+  expect(await screen.findByText('默认')).toBeTruthy();
+  expect(screen.getByRole('button',{name:'保存'}).title).toContain('/test/fresh.rtdb');
+  expect(writes()).toHaveLength(1);
+ });
+ it('leaves the model untouched and offers a database picker if the default is unavailable',async()=>{
+  provideHistory();
+  const original=handler;
+  handler=(cmd,args)=>cmd==='settings_load'?{...preferences,default_database:selected.database}:cmd==='rtdb_open'?Promise.reject(new Error('No access')):original(cmd,args);
+  render(<App/>);await screen.findByRole('button',{name:/继续上次模拟.*Last selected simulation/});
+  fireEvent.click(screen.getByRole('button',{name:'新建模拟'}));
+  await screen.findByText('为模拟选择数据库 · 打开后继续设置化学体系');
+  expect(mocks.invoke.mock.calls.some(([cmd,args])=>cmd==='simulation_history'&&args.payload.action==='write')).toBe(false);
+ });
  it('opens simulation history before any database is selected and restores the chosen entry',async()=>{
   provideHistory();render(<App/>);fireEvent.click(await screen.findByRole('button',{name:'模拟历史'}));const panel=await screen.findByRole('dialog',{name:'模拟历史'});
   expect(mocks.invoke.mock.calls.some(([cmd])=>cmd==='rtdb_open'||cmd==='database_open')).toBe(false);
@@ -443,7 +530,7 @@ describe('home simulation access',()=>{
  });
  it('falls back to the latest saved simulation when the old selection was deleted without changing startup behavior',async()=>{
   provideHistory('no-longer-present');render(<App/>);await screen.findByRole('button',{name:/继续上次模拟.*Newer modified simulation/});
-  expect(screen.getByRole('heading',{name:'从热力学数据，到反应与结果'})).toBeTruthy();expect(mocks.invoke.mock.calls.some(([cmd])=>cmd==='rtdb_open'||cmd==='database_open')).toBe(false);expect(mocks.invoke.mock.calls.filter(([cmd,args])=>cmd==='settings_save'&&args.settings.startup!=='home')).toHaveLength(0);
+  expect(screen.getByRole('heading',{name:'EasyReaktoro'})).toBeTruthy();expect(mocks.invoke.mock.calls.some(([cmd])=>cmd==='rtdb_open'||cmd==='database_open')).toBe(false);expect(mocks.invoke.mock.calls.filter(([cmd,args])=>cmd==='settings_save'&&args.settings.startup!=='home')).toHaveLength(0);
  });
 });
 
@@ -461,4 +548,148 @@ it('retains a working environment and database after a selected Python fails to 
   expect(screen.getByText('这个 Python 中没有安装 Reaktoro')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'检查并重新连接'}));
   await screen.findByText('Reaktoro 2.13.0 连接正常。');expect(screen.queryByText('这个 Python 中没有安装 Reaktoro')).toBeNull();
+});
+
+describe('species browsing context',()=>{
+  it('retains the source tab, filters and stable selection after editing and renaming a species',async()=>{
+    const base=handler;
+    let saved:any=null;
+    const details=(row:any)=>({...row,composition:{H:1},model:{type:'converted-standard-state',native_type:'MRB'},
+      editable_parameters:[{name:'Azz',label:'Azz',value:0.558,unit:'1'}],fingerprint:'initial',
+      provenance:{source:row.name+' source',source_species:'Original',source_pdf_sha256:'hidden-digest'},
+      species_dates:{entered:'2026-09-07',batch:true},references:[{raw:'Citation',doi:'10.1234/paper'}]});
+    handler=(cmd,args)=>{
+      if(cmd==='species_details')return saved && args.speciesId==='b'?saved:details(rows.find(x=>x.id===args.speciesId));
+      if(cmd==='species_page')return {...base(cmd,args),items:[rows[0],saved?{...rows[1],name:saved.name}:rows[1]]};
+      if(cmd==='model_definitions')return {items:[{id:'converted-standard-state',label:'MRB',creatable:false,states:[],parameters:[]}]};
+      if(cmd==='species_options')return {items:rows};
+      if(cmd==='species_update'){
+        saved={...details(rows[1]),...args.species};
+        return {species:saved,summary};
+      }
+      return base(cmd,args);
+    };
+    await openCurrent();
+    fireEvent.change(screen.getByLabelText('搜索 species'),{target:{value:'H'}});
+    fireEvent.click(screen.getByRole('button',{name:'筛选 species'}));
+    fireEvent.change(screen.getByLabelText('筛选相态'),{target:{value:'Aqueous'}});
+    await waitFor(()=>expect(mocks.invoke.mock.calls.some(([cmd,a])=>cmd==='species_page'&&a.query==='H'&&a.stateFilter==='Aqueous')).toBe(true));
+    fireEvent.click(screen.getByRole('button',{name:'来源与参考文献'}));
+    await screen.findByText('A source');
+    fireEvent.click(screen.getByRole('button',{name:/^B H/}));
+    await screen.findByText('B source');
+    expect(screen.getByText('批量导入')).toBeTruthy();
+    expect(screen.getByText('DOI 10.1234/paper')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('hidden-digest');
+    fireEvent.click(screen.getByRole('button',{name:'编辑'}));
+    fireEvent.change(await screen.findByLabelText('Azz'),{target:{value:'0.25'}});
+    fireEvent.change(screen.getByDisplayValue('B'),{target:{value:'B2'}});
+    fireEvent.change(screen.getByLabelText('数据来源（可选）'),{target:{value:'New citation'}});
+    fireEvent.click(screen.getByRole('button',{name:'保存 species'}));
+    await screen.findByText('New citation');
+    expect(saved.parameter_edits).toEqual({Azz:.25});
+    expect(saved.provenance.source_species).toBe('Original');
+    expect((screen.getByLabelText('搜索 species') as HTMLInputElement).value).toBe('H');
+    expect(document.querySelector('.species-row.selected')?.textContent).toContain('B2');
+    expect(mocks.invoke.mock.calls.filter(([cmd])=>cmd==='species_page').at(-1)?.[1]).toMatchObject({focusId:'b',query:'H',stateFilter:'Aqueous'});
+  });
+  it('retains a reaction while loading and only falls back for a record without a reaction',async()=>{
+    const base=handler;
+    let resolve:any;
+    handler=(cmd,args)=>cmd!=='species_details'?base(cmd,args):args.name==='B'?new Promise(r=>resolve=r):
+      {...base(cmd,args),reaction:{reactants:{B:1}}};
+    await openCurrent();fireEvent.click(await screen.findByRole('button',{name:'形成反应'}));
+    fireEvent.click(screen.getByRole('button',{name:/^B H/}));
+    await waitFor(()=>expect(resolve).toBeTruthy());
+    expect(document.querySelector('.inspector-tabs .active')?.textContent).toBe('形成反应');
+    await act(async()=>resolve({...rows[1],reaction:{reactants:{},model_parameters_yaml:''}}));
+    await waitFor(()=>expect(document.querySelector('.inspector-tabs .active')?.textContent).toBe('概览'));
+  });
+});
+
+describe('Species relationship navigation',()=>{
+  it('keeps the dependencies view across records and separates direct and transitive links',async()=>{
+    const original=handler;
+    handler=(cmd,args)=>cmd==='species_details'?{...original(cmd,args),links:{
+      requires:{direct:[],indirect:[]},used_by:{direct:[args.name+'-daughter'],indirect:['nextGeneration']},
+    }}:original(cmd,args);
+    await openCurrent();
+    fireEvent.click(screen.getByRole('button',{name:'依赖关系'}));
+    await screen.findByText('A-daughter');
+    fireEvent.click(screen.getByRole('button',{name:/^B H/}));
+    await screen.findByText('B-daughter');
+    expect(screen.queryByText('A-daughter')).toBeNull();
+    expect(screen.getByText('nextGeneration')).toBeTruthy();
+  });
+});
+
+describe('species collections',()=>{
+  const store=new Map<string,string>();
+  beforeEach(()=>{
+    store.clear();
+    vi.stubGlobal('localStorage',{getItem:(key:string)=>store.get(key)??null,setItem:(key:string,val:string)=>store.set(key,val)});
+    const base=handler;
+    handler=(cmd,args)=>{
+      if(cmd==='species_index')return {items:rows,issues:[]};
+      if(cmd==='species_page'){
+        const available=rows.filter(r=>(!args.includeIds||args.includeIds.includes(r.id))&&(!args.query||r.name===args.query));
+        return {...base(cmd,args),items:available,total:available.length};
+      }
+      if(cmd==='species_options')return {items:rows};
+      if(cmd==='export_portable')return {selection_count:1,export_count:1,token:'t',dependencies:[],local_paths:[],sensitive:[],no_reference:[],calibrations:[]};
+      if(cmd==='species_details')return {...base(cmd,args),links:{requires:{direct:args.name==='A'?['B']:[],indirect:[]},used_by:{direct:[],indirect:[]}}};
+      return base(cmd,args);
+    };
+  });
+  afterEach(()=>vi.unstubAllGlobals());
+  const button=(name:string)=>screen.getByRole('button',{name});
+  const check=(name:string)=>screen.getByRole('checkbox',{name:'勾选 '+name});
+  const search=(value:string)=>fireEvent.change(screen.getByLabelText('搜索 species'),{target:{value}});
+  it('keeps checked records across filters, persists by ID and shares only the requested records',async()=>{
+    await openCurrent();
+    fireEvent.click(check('A'));
+    fireEvent.click(button('收藏 A'));
+    search('B');
+    await waitFor(()=>expect(screen.queryByLabelText('勾选 A')).toBeNull());
+    await waitFor(()=>expect((check('B') as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(check('B'));
+    fireEvent.click(button('加入分组'));
+    fireEvent.click(button('新建分组'));
+    fireEvent.change(screen.getByLabelText('名称'),{target:{value:'My group'}});
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'保存'}));
+    const saved=JSON.parse([...store.entries()].find(([k])=>k.startsWith('easyreaktoro.species.v1.'))![1]);
+    expect(saved.groups[0].ids).toEqual(['a','b']);
+    expect(saved.favorites).toEqual(['a']);
+    fireEvent.click(check('B'));
+    fireEvent.click(button('加入分组'));
+    fireEvent.click(button('分享所选记录…'));
+    await waitFor(()=>expect(mocks.invoke).toHaveBeenCalledWith('export_portable',{handleId:'local',names:['A'],includeCalibration:false}));
+    expect(mocks.invoke.mock.calls.filter(([c])=>c==='export_portable').every(([,a])=>a.names?.length===1)).toBe(true);
+  });
+  it('opens a dependency outside a saved search and restores the original record',async()=>{
+    await openCurrent();search('A');
+    await waitFor(()=>expect(screen.queryByLabelText('勾选 B')).toBeNull());
+    fireEvent.click(button('保存筛选'));
+    fireEvent.change(screen.getByLabelText('名称'),{target:{value:'saved filter'}});
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'保存'}));
+    fireEvent.click(button('依赖关系'));fireEvent.click(button('B'));
+    await screen.findByRole('heading',{name:'B'});
+    fireEvent.click(button('返回原列表'));
+    await screen.findByRole('heading',{name:'A'});
+    expect(button('依赖关系').getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('搜索 species') as HTMLInputElement).value).toBe('A');
+    search('');
+    const preset=screen.getByRole('option',{name:'saved filter'}) as HTMLOptionElement;
+    fireEvent.change(screen.getByLabelText('分组与已存筛选'),{target:{value:preset.value}});
+    expect((screen.getByLabelText('搜索 species') as HTMLInputElement).value).toBe('A');
+  });
+  it('keeps a damaged local collection intact without blocking search and details',async()=>{
+    const key='easyreaktoro.species.v1.'+JSON.stringify(['rtdb',summary.path,null,summary.embedded_name]);
+    store.set(key,'[bad');
+    await openCurrent();
+    expect(await screen.findByText(/本机分组读取失败/)).toBeTruthy();
+    expect((button('收藏 A') as HTMLButtonElement).disabled).toBe(true);
+    search('B');await screen.findByRole('heading',{name:'B'});
+    expect(store.get(key)).toBe('[bad');
+  });
 });

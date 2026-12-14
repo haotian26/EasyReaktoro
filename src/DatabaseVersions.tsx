@@ -12,11 +12,11 @@ import './database-versions.css';
 type Version = {id:string; name:string; saved_at:string; database_modified_at:string; species_count:number; element_count:number; bytes:number; path:string};
 type Preferences = {enabled:boolean; keep:number};
 type Listing = {entries:Version[]; unavailable:number; settings:Preferences; directory:string};
-type Preview = {entry:Version; current_available:boolean; changes:{added:string[]; removed:string[]; changed:{name:string; previous_name:string; fields:string[]}[]}; records:{name:string; formula:string; state:string}[]; metadata_changed:Record<string,unknown>};
-type Props = {handleId:string; databaseName:string; onClose:()=>void; onRestored?:(path:string)=>void};
+type Preview = {removed_records?:{id:string;name:string}[];entry:Version; current_available:boolean; changes:{added:string[]; removed:string[]; changed:{id?:string;name:string; previous_name:string; fields:string[]}[]}; records:{id?:string; name:string; formula:string; state:string}[]; metadata_changed:Record<string,unknown>};
+type Props = {onRecord?:(version:string,id:string,name:string)=>void;handleId:string; databaseName:string; onClose:()=>void; onRestored?:(path:string)=>void};
 const formatBytes = (bytes:number)=>bytes<1024?`${bytes} B`:bytes<1024*1024?`${(bytes/1024).toFixed(1)} KB`:`${(bytes/(1024*1024)).toFixed(1)} MB`;
 
-export function DatabaseVersions({handleId,databaseName,onClose,onRestored}:Props){
+export function DatabaseVersions({handleId,databaseName,onClose,onRestored,onRecord}:Props){
  const language=useLanguage();
  const [listing,setListing]=useState<Listing|null>(null),[preview,setPreview]=useState<Preview|null>(null);
  const [preferences,setPreferences]=useState<Preferences>({enabled:true,keep:10}),[keepText,setKeepText]=useState('10');
@@ -55,6 +55,7 @@ export function DatabaseVersions({handleId,databaseName,onClose,onRestored}:Prop
  }
  const errorMessage=error?userMessage(error):'';
  const settingsChanged=!listing||preferences.enabled!==listing.settings.enabled||keepText!==String(listing.settings.keep);
+ const recordButton=(id?:string,name='')=>id&&preview&&onRecord?<button type="button" className="lib-link" disabled={busy} onClick={()=>onRecord(preview.entry.id,id,name)}>{t("比较与恢复","Compare and restore")}</button>:null;
  const rows=(preview?.records||[]).filter(row=>(row.name+' '+row.formula).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
  const fieldLabel=(field:string)=>({name:t('名称','Name'),formula:'Formula',composition:'Composition',charge:t('电荷','Charge'),state:t('相态','Phase'),model:t('热力学参数','Thermodynamic parameters'),references:t('参考文献','References'),notes:t('备注','Notes'),valid_tp:t('温压范围','Temperature / pressure range'),activity_parameters:t('活度参数','Activity parameters'),reaction:t('形成反应','Formation reaction'),dependencies:t('引用 species','Referenced species'),provenance:t('来源','Source'),tags:t('标签','Tags'),disabled:t('状态','Status')}[field]||field);
  return createPortal(<div className="db-versions-backdrop" onClick={onClose}><section className="db-versions" role="dialog" aria-modal="true" aria-label={t('数据库历史版本','Database version history')} onClick={event=>event.stopPropagation()} onKeyDown={event=>{
@@ -74,12 +75,12 @@ export function DatabaseVersions({handleId,databaseName,onClose,onRestored}:Prop
     <details className="db-versions-changes" open><summary>{t('与当前已保存数据库比较','Compared with the currently saved database')}</summary><p>{t('以下为这个历史版本保存之后发生的变化，不包含当前未保存的编辑。','Changes made since this version was saved, excluding your current unsaved edits.')}</p>
      {!preview.current_available?<p>{t('原文件已移除，仍可查看或恢复这个版本。','The original file was removed. You can still review or restore this version.')}</p>:<>
       <div className="db-versions-counts"><span>+ {preview.changes.added.length} {t('新增','added')}</span><span>− {preview.changes.removed.length} {t('移除','removed')}</span><span>~ {preview.changes.changed.length} {t('修改','changed')}</span></div>
-      <div className="db-versions-diff">{preview.changes.added.map(name=><div key={'+'+name}><span>+</span><strong>{name}</strong></div>)}{preview.changes.removed.map(name=><div key={'-'+name}><span>−</span><strong>{name}</strong></div>)}{preview.changes.changed.map((row,index)=><div key={index}><span>~</span><strong>{row.previous_name===row.name?row.name:`${row.previous_name} → ${row.name}`}</strong><small>{row.fields.map(fieldLabel).join(' · ')}</small></div>)}</div>
+      <div className="db-versions-diff">{preview.changes.added.map(name=><div key={'+'+name}><span>+</span><strong>{name}</strong></div>)}{preview.changes.removed.map(name=><div key={'-'+name}><span>−</span><strong>{name}</strong>{recordButton(preview.removed_records?.find(x=>x.name===name)?.id,name)}</div>)}{preview.changes.changed.map((row,index)=><div key={index}><span>~</span><strong>{row.previous_name===row.name?row.name:`${row.previous_name} → ${row.name}`}</strong><small>{row.fields.map(fieldLabel).join(' · ')}</small>{recordButton(row.id,row.name)}</div>)}</div>
       {!!Object.keys(preview.metadata_changed).length&&<p>{t('数据库信息也有变化。','Database information has also changed.')}</p>}
      </>}
     </details>
     <label className="db-versions-search"><span>{t('此版本中的 species','Species in this version')}</span><input value={search} onChange={event=>setSearch(event.target.value)} placeholder={t('搜索名称或化学式…','Search name or formula…')}/></label>
-    <div className="db-versions-records" tabIndex={0}><table><thead><tr><th>Species</th><th>Formula</th><th>{t('相态','Phase')}</th></tr></thead><tbody>{rows.slice(0,200).map((row,index)=><tr key={index}><td>{row.name}</td><td>{row.formula}</td><td>{row.state}</td></tr>)}</tbody></table>{rows.length>200&&<p>{t(`显示前 200 / ${rows.length} 项，可搜索定位 species。`,`Showing 200 of ${rows.length} records. Search to locate a species.`)}</p>}{!rows.length&&<p>{t('没有匹配的 species。','No matching species.')}</p>}</div>
+    <div className="db-versions-records" tabIndex={0}><table><thead><tr><th>Species</th><th>Formula</th><th>{t('相态','Phase')}</th></tr></thead><tbody>{rows.slice(0,200).map((row,index)=><tr key={index}><td>{row.name}{recordButton(row.id,row.name)}</td><td>{row.formula}</td><td>{row.state}</td></tr>)}</tbody></table>{rows.length>200&&<p>{t(`显示前 200 / ${rows.length} 项，可搜索定位 species。`,`Showing 200 of ${rows.length} records. Search to locate a species.`)}</p>}{!rows.length&&<p>{t('没有匹配的 species。','No matching species.')}</p>}</div>
     <div className="db-versions-file-actions"><button onClick={()=>invoke('reveal_path',{path:preview.entry.path}).catch(cause=>setError(cause))}><FolderOpen size={14}/>{t('显示备份文件','Show version file')}</button><button disabled={busy} onClick={()=>setDeleting(preview.entry.id)}><Trash2 size={14}/>{t('删除此版本…','Delete this version…')}</button></div>
     {deleting&&<div className="db-versions-delete" role="alert"><p>{t('确定永久删除这个历史版本？当前数据库和其他版本不会改变。','Permanently delete this saved version? The current database and other versions will remain unchanged.')}</p><div><button disabled={busy} onClick={()=>setDeleting('')}>{t('取消','Cancel')}</button><button disabled={busy} className="danger" onClick={()=>void remove()}>{t('永久删除','Delete permanently')}</button></div></div>}
    </>}

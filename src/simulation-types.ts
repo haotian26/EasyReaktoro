@@ -1,4 +1,5 @@
 import {t} from './i18n';
+import {diagramShape,type DiagramDefinition} from './simulation-diagram';
 import {normalizeStageRoutes} from './reaction-stages';
 import {migrateSchedule,validateScheduleShape,type Schedule,type IndexScope} from './simulation-schedule';
 import {encodeDraft,restoreDraft} from './draft-json';
@@ -15,7 +16,17 @@ export type ReactionStages=Record<ReactionStageKey,Route[]>;
 export type RoundConditions = {round:number;temperature_c:number;pressure_bar:number;pressure_mode?:'fixed'|'water_saturation'};
 export type Point = {round_conditions?:RoundConditions[];id:string; label:string; temperature_c:number; pressure_bar:number; pressure_mode?:'fixed'|'water_saturation'; temperature_increment_c?:number;pressure_increment_bar?:number;routes?:Route[]};
 export type EquilibriumConstraint = {id:string;value:number;rounds?:IndexScope;positions?:IndexScope} & ({kind:'ph';titrant:string;exchange:'add_only'|'both'} | {kind:'fugacity';species:string});
+export type StudyProject={id:string;name:string;conditions?:string;assumptions?:string;limits?:string};
+export function isStudyProject(value:unknown):value is StudyProject{
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  const o=value as Record<string,unknown>;
+  const fields:Record<string,number>={id:96,name:100,conditions:4000,assumptions:4000,limits:4000};
+  return Object.entries(o).every(([k,v])=>Object.prototype.hasOwnProperty.call(fields,k)&&typeof v==='string'&&!v.includes('\0')&&v.length<=fields[k])
+    &&typeof o.id==='string'&&!!o.id.trim()&&typeof o.name==='string'&&!!o.name.trim();
+}
 export type Config = {
+  project?:StudyProject;
+  calculation_type?:'reaction'|'predominance'; diagram?:DiagramDefinition;
   equilibrium_constraints?:EquilibriumConstraint[];
   schema_version:2; schedule?:Schedule; loops?:LoopDefinition; reaction_stages?:ReactionStages; name:string; species:string[]; materials:Material[]; points:Point[]; cycles:number;routes:Route[];
   activity_model:'nacl_edh'|'phreeqc'|'hkf'|'davies'|'ideal';gas_model:'ideal'|'peng_robinson'; water_species?:string;
@@ -36,17 +47,20 @@ export const DEFAULT_CONFIG:Config = {schema_version:2,get name(){return t('新�
 export function readConfig(value:unknown,options:{allowDraft?:boolean}={}):Config {
   if(!value || typeof value!=='object')throw new Error(t('模拟设置格式无效。',"Invalid simulation settings format."));
   let cfg:any=restoreDraft(encodeDraft(value));
+  if(cfg.project!=null&&!isStudyProject(cfg.project))throw new Error(t("项目名称或说明无效。","Check the project name and notes."));
   if(cfg.schema_version!==undefined && ![1,2].includes(cfg.schema_version))throw new Error(t('不支持此模拟设置版本。',"This version of simulation settings is not supported."));
   if(cfg.schema_version!==2){
     if(!['single_point','independent_points','closed_path','repeated_flushing'].includes(cfg.mode) || !Array.isArray(cfg.inputs) || !Array.isArray(cfg.points))throw new Error(t('旧版模拟设置格式不完整。',"The legacy simulation settings are incomplete."));
     const flushing=cfg.mode==='repeated_flushing';
     cfg={...cfg,schema_version:2,materials:[{id:'initial',name:'Composition 1',inputs:cfg.inputs}],cycles:flushing?(cfg.passes??1):1,points:cfg.points.map((p:any,i:number)=>({...p,id:`p${i+1}`})),routes:(flushing?['aqueous','mineral','gas'] as const:['all'] as const).map(phase=>({...makeRoute(phase,flushing?(phase==='mineral'?'previous_cycle':'previous_point'):cfg.mode==='closed_path'?'previous_point':'material'),fallback_fraction:flushing && phase==='mineral' && cfg.solid_distribution==='total_evenly'?1/cfg.points.length:1}))};
-    if(cfg.template_source){cfg.import_provenance=cfg.template_source;cfg.name=({'Basic Sample Template':'平衡计算','Water–Rock Interaction Sample Template':'水岩反应'} as any)[cfg.name] || cfg.name;}
+    if(cfg.template_source)cfg.import_provenance=cfg.template_source;
     ['mode','passes','solid_distribution','inputs','template_source'].forEach(k=>delete cfg[k]);
   }
   if(options.allowDraft&&Array.isArray(cfg.materials))for(const material of cfg.materials)if(Array.isArray(material?.inputs))for(const row of material.inputs)if(row&&row.amount===null)row.amount=NaN;
   if(options.allowDraft&&Array.isArray(cfg.equilibrium_constraints))for(const row of cfg.equilibrium_constraints)if(row&&row.value===null)row.value=NaN;
   if(cfg.equilibrium_constraints!==undefined && (!Array.isArray(cfg.equilibrium_constraints)||cfg.equilibrium_constraints.length>100||!cfg.equilibrium_constraints.every((row:any)=>validConstraintShape(row,!!options.allowDraft))))throw new Error(t('平衡目标设置格式不完整。','The equilibrium target settings are incomplete.'));
+  if(cfg.calculation_type!==undefined&&cfg.calculation_type!==null&&!['reaction','predominance'].includes(cfg.calculation_type))throw new Error(t('计算类型无效。','Invalid calculation type.'));
+  if(cfg.diagram!=null&&!diagramShape(cfg.diagram,!!options.allowDraft))throw new Error(t('优势图设置格式无效。','Invalid predominance diagram settings.'));
   if(cfg.schedule===null)delete cfg.schedule;
   if(cfg.loops===null||cfg.schedule)delete cfg.loops;
   if(cfg.reaction_stages===null)delete cfg.reaction_stages;
@@ -64,6 +78,8 @@ export function readConfig(value:unknown,options:{allowDraft?:boolean}={}):Confi
     (cfg.water_species!==undefined && typeof cfg.water_species!=='string') || (cfg.balance_tolerance_mol!==undefined && !num(cfg.balance_tolerance_mol)) ||
     ['bootstrap','allow_database_defaults','allow_recorded_assignments','allow_non_nacl','allow_unsupported_water'].some(k=>k in cfg && typeof cfg[k]!=='boolean') ||
     (cfg.ion_size_overrides!==undefined && (!object(cfg.ion_size_overrides) || !Object.values(cfg.ion_size_overrides).every((x:any)=>object(x) && num(x.a_angstrom) && typeof x.source==='string' && typeof x.reason==='string'))))throw new Error(t('模拟设置格式不完整或包含无效数值。',"The simulation settings are incomplete or contain invalid values."));
+  if(cfg.calculation_type!==undefined&&cfg.calculation_type!==null&&!['reaction','predominance'].includes(cfg.calculation_type))throw new Error(t('计算类型无效。','Invalid calculation type.'));
+  if(cfg.diagram!=null&&!diagramShape(cfg.diagram,!!options.allowDraft))throw new Error(t('优势图设置格式无效。','Invalid predominance diagram settings.'));
   if(cfg.schedule===null)delete cfg.schedule;
   if(cfg.loops===null||cfg.schedule)delete cfg.loops;
   if(cfg.loops!==undefined && !validLoops(cfg.loops,options.allowDraft))throw new Error(t('反应条件设置不完整或包含无效数值。',"The reaction conditions are incomplete or contain invalid values."));

@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from . import models, repository
+from . import species_edit, maintenance
+from .record_checks import _closure, _dependency_options, _order_native_records, _yaml_species, record_issues
 from .errors import BridgeError, require
 from .references import phreeqc_references, reference_tokens
 
@@ -105,46 +107,6 @@ def official_record(species: Any, group: str, database: str, contents: str = "")
     return record
 
 
-def _dependency_options(record: dict, candidates: list[dict]) -> list[dict]:
-    source = record.get("provenance", {})
-    same = [x for x in candidates if all(x.get("provenance", {}).get(k) == source.get(k) for k in ("provider", "group", "database"))]
-    options = same or candidates
-    # A name alone cannot identify conflicting thermodynamic records. Equal
-    # definitions are interchangeable here; otherwise require disambiguation.
-    groups = {}
-    for item in options:
-        signature = repository.fingerprint({k: item.get(k) for k in ("formula", "composition", "charge", "state", "model", "reaction", "dependencies", "activity_parameters")})
-        groups.setdefault(signature, []).append(item)
-    return [sorted(group, key=lambda x: (x["name"], x["fingerprint"]))[0] for group in groups.values()]
-
-
-def _closure(index: dict[str, list[dict[str, Any]]], seeds: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[list[str]]]:
-    selected = {}; missing = []; cycles = []; visited = set(); active = {}; path = []
-    # Iterative DFS: imported deep chains must not exhaust Python's call stack.
-    events = [("visit", seed, None) for seed in reversed(seeds)]
-    while events:
-        action, record, dependency = events.pop()
-        identity = record["fingerprint"]
-        if action == "leave":
-            active.pop(identity, None); path.pop(); visited.add(identity); continue
-        if action == "dependency":
-            chain = [x["name"] for x in path] + [dependency]
-            if dependency == record["name"]:
-                cycles.append([record["name"], dependency]); continue
-            options = _dependency_options(record, index.get(dependency, []))
-            if len(options) != 1:
-                missing.append({"code": "AMBIGUOUS_DEPENDENCY" if options else "MISSING_DEPENDENCY", "species": record["name"], "dependency": dependency, "chain": chain, "candidates": [x["name"] + " / " + str(x.get("provenance", {}).get("database", "")) for x in options]})
-            else: events.append(("visit", options[0], None))
-            continue
-        if identity in active:
-            cycles.append([x["name"] for x in path[active[identity]:]] + [record["name"]]); continue
-        if identity in visited: continue
-        selected[identity] = record; active[identity] = len(path); path.append(record)
-        events.append(("leave", record, None))
-        events.extend(("dependency", record, dep) for dep in reversed(record.get("dependencies", [])))
-    return list(selected.values()), missing, cycles
-
-
 def _safe_suffix(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", value).strip("_") or "source"
 
@@ -210,37 +172,6 @@ def _rename_conflicts(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any
                 rewritten_refs[options[0]["name"] if len(options) == 1 else dependency] = convention
             item["model"] = {**item["model"], "reference_evaluators": rewritten_refs}
     return output, decisions
-
-
-def _order_native_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Place formation reactants before products for Reaktoro's YAML reader."""
-    pending = {x["name"]: x for x in records}; ordered = []; seen = set()
-    require(len(pending) == len(records), "DUPLICATE_NAME", "error.duplicateName", "原生记录名称重复")
-    while pending:
-        ready = [x for x in pending.values() if set(x.get("dependencies", [])).issubset(seen)]
-        require(bool(ready), "NATIVE_DEPENDENCY_ORDER", "error.nativeDependencyOrder", "原生 YAML 存在缺失、循环或非原生依赖，无法独立重新加载")
-        for item in ready:
-            ordered.append(item); seen.add(item["name"]); pending.pop(item["name"])
-    return ordered
-
-
-def _yaml_species(record: dict[str, Any], interpolation: dict[str, Any] | None = None) -> list[str]:
-    composition = " ".join(f"{float(value):g}:{symbol}" for symbol, value in sorted(record.get("composition", {}).items()))
-    quote = lambda value: json.dumps(str(value), ensure_ascii=False)
-    lines = [f"- Name: {quote(record['name'])}", f"  Formula: {quote(record.get('formula') or record['name'])}", f"  Elements: {quote(composition)}", f"  Charge: {float(record.get('charge', 0))}", f"  AggregateState: {quote(record.get('state', 'Unknown'))}"]
-    if interpolation:
-        lines += ["  StandardThermoModel:", "    Interpolation:"]
-        for key, value in interpolation.items(): lines.append(f"      {key}: {json.dumps(value, separators=(',', ':'))}")
-        return lines
-    reaction = record.get("reaction") or {}; reaction_yaml = reaction.get("model_parameters_yaml", "")
-    if reaction.get("reactants") and reaction_yaml:
-        reactants = " ".join(f"{float(value):g}:{name}" for name, value in reaction["reactants"].items())
-        lines += ["  FormationReaction:", f"    Reactants: {quote(reactants)}", "    ReactionStandardThermoModel:"] + ["      " + line for line in reaction_yaml.splitlines()]
-    else:
-        raw = str(record.get("model", {}).get("parameters_yaml", "")).strip()
-        require(bool(raw), "NATIVE_MODEL_MISSING", "error.nativeModelMissing", f"{record['name']} 没有可导出的原生模型参数")
-        lines += ["  StandardThermoModel:"] + ["    " + line for line in raw.splitlines()]
-    return lines
 
 
 def _atomic_text(path: Path, text: str) -> None:
@@ -320,7 +251,13 @@ class Service:
             blocked = [name for name,x in native.items() if any(dep not in native or dep == name for dep in x.get("dependencies",[]))]
             if not blocked: break
             for name in blocked: native.pop(name)
-        return {"handle_id": handle["id"], "kind": handle["kind"], "group": handle.get("group"), "provider": handle.get("provider"), "embedded_name": handle.get("name"), "path": handle.get("path"), "read_only": handle["read_only"], "dirty": handle["dirty"], "species_count": len(records), "element_count": len(elements), "runtime_version": VERSION if handle["kind"] == "official" else handle.get("meta", {}).get("runtime_version", ""), "modified_time": handle.get("meta", {}).get("modified_at"), "schema_version": handle.get("meta", {}).get("schema"), "native_exportable_count": len(native)}
+        # A copied file and a database replacing it at the same path must not
+        # acquire the previous user's local selections.
+        identity = (["local", handle["path"], handle.get("meta", {}).get("id")]
+                    if handle.get("path") else
+                    ["official", handle.get("group"), handle.get("name"), VERSION,
+                     [(r.get("id"), r["name"]) for r in records]])
+        return {"collection_id": repository.fingerprint(identity), "handle_id": handle["id"], "kind": handle["kind"], "group": handle.get("group"), "provider": handle.get("provider"), "embedded_name": handle.get("name"), "path": handle.get("path"), "read_only": handle["read_only"], "dirty": handle["dirty"], "species_count": len(records), "element_count": len(elements), "runtime_version": VERSION if handle["kind"] == "official" else handle.get("meta", {}).get("runtime_version", ""), "modified_time": handle.get("meta", {}).get("modified_at"), "schema_version": handle.get("meta", {}).get("schema"), "native_exportable_count": len(native)}
 
     def open_official(self, group: str, name: str) -> dict[str, Any]:
         database = _database(group, name); contents = ""
@@ -347,9 +284,16 @@ class Service:
         return self.summary(self.handles[hid])
 
     def open_rtdb(self, path: str) -> dict[str, Any]:
+        revision = repository.revision(Path(path).expanduser())
         meta, records = repository.open_database(path); hid = "rtdb-" + uuid.uuid4().hex
         self.handles[hid] = {"id": hid, "kind": "rtdb", "path": str(Path(path).expanduser().resolve()), "name": Path(path).stem, "provider": meta.get("base_provider") or "EasyReaktoro", "read_only": False, "dirty": False, "meta": meta, "records": records}
-        self.handles[hid].update({"revision": repository.revision(path), "histories": repository.history(path), "dirty": meta.get("migration_pending") == "true"})
+        histories = repository.history(path)
+        if revision != repository.revision(Path(path).expanduser()):
+            self.handles.pop(hid, None)
+            raise BridgeError("RTDB_REOPEN", "error.simulationInput", "Database changed during open.")
+        self.handles[hid].update({"revision": revision, "histories": histories,
+                                   "_species_dates": repository.species_dates(records, histories),
+                                   "dirty": meta.get("migration_pending") == "true"})
         return self.summary(self.handles[hid])
 
     def handle(self, handle_id: str) -> dict[str, Any]:
@@ -359,10 +303,33 @@ class Service:
 
     def page(self, handle: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
         from .species_search import search_records
-        rows = search_records(handle['records'], args)
+        include = args.get("include_ids")
+        records = handle["records"]
+        if include is not None:
+            allowed = set(include)
+            records = [r for r in records if r.get("id") in allowed]
+        rows = search_records(records, args)
         offset = max(0, int(args.get("offset", 0))); limit = min(500, max(1, int(args.get("limit", 100))))
+        if args.get("focus_id"):
+            index = next((i for i, row in enumerate(rows) if row.get("id") == args["focus_id"]), None)
+            offset = (index // limit * limit if index is not None else min(offset, max(0, len(rows)-1) // limit * limit))
+        offset = min(offset, max(0, len(rows)-1) // limit * limit)
         compact = [{"id": x.get("id"), "name": x["name"], "original_name": x.get("original_name"), "formula": x["formula"], "state": x["state"], "charge": x["charge"], "model": x.get("model", {}).get("native_type", x.get("model", {}).get("type", "Unknown")), "elements": sorted(x.get("composition", {})), "provider": x.get("provenance", {}).get("provider", handle.get("provider")), "read_only": handle["read_only"], "disabled": x.get("disabled", False), "fingerprint": x.get("fingerprint", "")} for x in rows[offset:offset + limit]]
         return {"items": compact, "total": len(rows), "offset": offset, "limit": limit, "models": sorted({x.get("model", {}).get("native_type") or x.get("model", {}).get("type", "Unknown") for x in handle["records"]}), "states": sorted({x["state"] for x in handle["records"]})}
+
+    def species_index(self, handle):
+        """Unpaged identity and metadata only. Browsing never adds a validation event."""
+        records = handle["records"]
+        from collections import Counter
+        from .simulation import unavailable_reason
+        counts = Counter(r["name"] for r in records)
+        used = {name for r in records for name in r.get("dependencies", [])}
+        dates = handle.get("_species_dates", {})
+        return {"items": [
+            {**{key: r.get(key) for key in ("id", "name", "formula", "state", "charge", "disabled")},
+             "requires": bool(r.get("dependencies")), "used": r["name"] in used,
+             "dates": dates.get(r["id"], {}), "unavailable": unavailable_reason(r, counts[r["name"]] > 1)} for r in records],
+            "issues": self.record_issues(records) if not handle["read_only"] else None}
 
     def species(self, handle: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
         species_id, name = args.get("species_id"), args.get("name")
@@ -371,12 +338,18 @@ class Service:
         return record
 
     def species_options(self, handle: dict[str, Any]) -> dict[str, Any]:
-        return {"items": [{"id": item.get("id"), "name": item["name"], "formula": item.get("formula", ""), "state": item.get("state", "Unknown")} for item in sorted(handle["records"], key=lambda row: row["name"].casefold())]}
+        return {"items": [{"id": item.get("id"), "name": item["name"], "formula": item.get("formula", ""), "state": item.get("state", "Unknown"), "disabled": bool(item.get("disabled"))} for item in sorted(handle["records"], key=lambda row: row["name"].casefold())]}
 
     def native_species(self, handle: dict[str, Any], record: dict[str, Any]) -> Any:
         require(reaktoro is not None, "RUNTIME_UNAVAILABLE", "error.runtimeUnavailable", IMPORT_ERROR)
         if any(x.get("model", {}).get("type") == "converted-standard-state" for x in handle["records"]):
-            return self.rtdb_runtime(handle).species(record["name"])
+            return self.rtdb_runtime(handle, record["name"]).species(record["name"])
+        if handle["kind"] == "rtdb" and any(x.get("provenance", {}).get("local_thermo") for x in handle["records"]):
+            from .simulation import required_records
+            from .loader import build_database
+            subset = required_records(handle["records"], [record["name"]])
+            if any(x.get("provenance", {}).get("local_thermo") for x in subset):
+                return build_database(subset, runtime_version=handle.get("meta", {}).get("required_reaktoro_version")).species(record["name"])
         provenance = record.get("provenance") or {}
         group, database_name = str(provenance.get("group") or ""), str(provenance.get("database") or "")
         original_name = str(record.get("original_name") or provenance.get("original_name") or record["name"])
@@ -411,11 +384,16 @@ class Service:
         try: return reaktoro.Database.fromStringYAML(text).species(record["name"])
         except Exception as exc: raise BridgeError("NATIVE_RELOAD_FAILED", "error.nativeReloadFailed", str(exc)) from exc
 
-    def rtdb_runtime(self, handle: dict[str, Any]) -> Any:
+    def rtdb_runtime(self, handle: dict[str, Any], name: str) -> Any:
+        # Match a simulation's dependency closure. A broken unrelated record
+        # must not prevent every other column from being evaluated.
         from .loader import build_database
-        key = tuple((x.get("id"), x.get("fingerprint"), x.get("disabled")) for x in handle["records"])
+        from .simulation import required_records
+        require(reaktoro is not None, "RUNTIME_UNAVAILABLE", "error.runtimeUnavailable", IMPORT_ERROR)
+        records = required_records(handle["records"], [name])
+        key = tuple((x.get("id"), x.get("fingerprint"), x.get("disabled")) for x in records)
         if handle.get("_runtime_key") != key:
-            database = build_database(handle["records"], runtime_version=handle.get("meta", {}).get("required_reaktoro_version"))
+            database = build_database(records, runtime_version=handle.get("meta", {}).get("required_reaktoro_version"))
             handle.update({"_runtime_key": key, "_runtime_database": database})
         return handle["_runtime_database"]
 
@@ -426,8 +404,11 @@ class Service:
         units = {"G0": "J/mol", "H0": "J/mol", "S0": "J/mol/K", "Cp0": "J/mol/K", "V0": "m³/mol", "VP0": "m³/mol/Pa", "VT0": "m³/mol/K"}
         values = {}
         for key in units:
-            try: values[key] = _float(getattr(props, key))
+            try:
+                value = float(getattr(props, key))
+                values[key] = value if math.isfinite(value) else None
             except Exception: values[key] = None
+        require(values.get("G0") is not None, "EVALUATION_NONFINITE", "error.evaluationNonfinite", "模型返回非有限数值")
         result = {"name": name, "temperature_K": temperature, "pressure_Pa": pressure, "properties": values, "units": units}
         if model: result["model"] = model
         return result
@@ -446,7 +427,7 @@ class Service:
             return self.thermo_result(record["name"], species, temperature, pressure)
         model = record.get("model", {})
         if model.get("type") == "converted-standard-state":
-            return self.thermo_result(record["name"], self.rtdb_runtime(handle).species(record["name"]), temperature, pressure, model.get("native_type"))
+            return self.thermo_result(record["name"], self.rtdb_runtime(handle, record["name"]).species(record["name"]), temperature, pressure, model.get("native_type"))
         if model.get("type") == "reaktoro-native":
             return self.thermo_result(record["name"], self.native_species(handle, record), temperature, pressure, model.get("native_type") or "Reaktoro native")
         if model.get("type") == "modified-ryzhenko-bryzgalin":
@@ -465,6 +446,8 @@ class Service:
     def mutate_species(self, handle: dict[str, Any], action: str, args: dict[str, Any]) -> dict[str, Any]:
         require(not handle["read_only"], "READ_ONLY", "error.readOnly", "Official databases are read-only")
         proposed = copy.deepcopy(handle["records"])
+        changes = {}
+        parameters_changed = False
         if action == "create":
             record = repository.normalize_species(args["species"])
             issues = models.validate_model(record.get("model") or {}, record.get("disabled", False))
@@ -475,9 +458,36 @@ class Service:
             require(all(float(value) > 0 for value in record["composition"].values()), "COMPOSITION_INVALID", "error.compositionInvalid", "元素化学计量数必须大于 0")
             proposed.append(record)
         elif action == "update":
-            current = self.species(handle, args); record = repository.normalize_species({**args["species"], "id": current["id"]})
+            current = self.species(handle, args)
+            incoming = args["species"]
+            require(not incoming.get("fingerprint") or incoming["fingerprint"] == current["fingerprint"],
+                    "SPECIES_CHANGED", "error.speciesChanged", "这条记录已更新，请重新打开后再编辑。")
+            record = repository.normalize_species({**current, **incoming, "id": current["id"]})
             if current.get("model", {}).get("type") in ("reaktoro-native", "converted-standard-state"):
-                require(all(record.get(k) == current.get(k) for k in ("formula", "composition", "charge", "state", "model", "reaction", "dependencies")), "NATIVE_RECORD_IMMUTABLE", "error.nativeRecordImmutable", "来源记录的热力学身份和模型不能直接改写；可编辑名称、来源、参考文献、活度参数和备注。自定义模型请新建物种。")
+                protected = ("formula", "composition", "charge", "state", "model", "reaction", "dependencies")
+                require(all(record[k] == current[k] for k in protected), "NATIVE_RECORD_IMMUTABLE", "error.nativeRecordImmutable",
+                        "请保留原始组成、反应和模型结构，仅修改列出的参数。")
+                # Retain original numeric representations and internal source/dependency metadata.
+                record.update({k: copy.deepcopy(current[k]) for k in protected})
+            # A source-text change cannot overwrite calculation links or internal metadata.
+            record["provenance"] = {**current["provenance"], **{k: v for k, v in record["provenance"].items()
+                                     if k in ("source", "display_source")}}
+            if incoming.get("parameter_edits"):
+                parameters_changed = species_edit.apply_edits(record, incoming["parameter_edits"])
+            if record["model"].get("kind") == "mrb":
+                fit = incoming.get("mrb_calibration")
+                if fit is not None:
+                    require(isinstance(fit, dict) and fit.get("mode") in ("parameters", "fit"),
+                            "MODEL_INVALID", "error.modelInvalid", "Invalid MRB calibration")
+                    if fit["mode"] == "fit":
+                        require(fit.get("value_kind") in ("pK", "logK", "lnK") and
+                                all(fit.get("report", {}).get("parameters", {}).get(k) == record["model"]["parameters"][k]
+                                    for k in ("pK0", "Azz", "Bzz")),
+                                "MODEL_INVALID", "error.modelInvalid", "Invalid MRB fit")
+                    record["model"]["calibration"] = fit
+                elif parameters_changed and record["model"].get("calibration"):
+                    record["model"]["calibration"]["mode"] = "parameters"
+            record = repository.normalize_species(record)
             old_activity, new_activity = current.get("activity_parameters", {}), record.get("activity_parameters", {})
             if (old_activity.get("model") == new_activity.get("model") == "extended-debye-huckel"
                 and old_activity.get("ion_size_angstrom") != new_activity.get("ion_size_angstrom")
@@ -489,15 +499,12 @@ class Service:
                     "original_assignment": copy.deepcopy(old_activity.get("original_assignment", old_activity))}
                 record = repository.normalize_species(record)
             issues = models.validate_model(record.get("model") or {}, record.get("disabled", False)); require(not issues, "MODEL_INVALID", "error.modelInvalid", "; ".join(item["message"] for item in issues))
+            if all(current.get(k) == v for k, v in record.items() if k != "fingerprint"):
+                return {"species": current, "summary": self.summary(handle), "unchanged": True}
             proposed[handle["records"].index(current)] = record
             if record["name"] != current["name"]:
-                for other in proposed:
-                    other["dependencies"] = [record["name"] if x == current["name"] else x for x in other.get("dependencies", [])]
-                    reactants = other.get("reaction", {}).get("reactants", {})
-                    if current["name"] in reactants: reactants[record["name"]] = reactants.pop(current["name"])
-                    refs = other.get("model", {}).get("reference_evaluators", {})
-                    if current["name"] in refs: refs[record["name"]] = refs.pop(current["name"])
-                    other["fingerprint"] = repository.normalize_species(other)["fingerprint"]
+                changes.update(old_name=current["name"],
+                               updated_ids=maintenance.rewrite_links(proposed, current["name"], record["name"]))
         else:
             current = self.species(handle, args)
             dependents = [x["name"] for x in proposed if current["name"] in x.get("dependencies", [])]
@@ -506,10 +513,15 @@ class Service:
         issues = self.record_issues(proposed)
         errors = [x for x in issues if x["severity"] == "error"]
         require(not errors, "SPECIES_INVALID", "error.speciesInvalid", "; ".join(x["message"] for x in errors))
+        if parameters_changed and not record["disabled"] and reaktoro is not None:
+            from .loader import build_database
+            from .simulation import required_records
+            build_database(required_records(proposed, [record["name"]]), runtime_version=handle.get("meta", {}).get("required_reaktoro_version"))
+        changes["record_changes"] = maintenance.audit_changes(handle["records"], proposed)
         handle["records"] = proposed
         handle["dirty"] = True
         handle.pop("validation", None)
-        handle.setdefault("pending_audit", []).append({"action": f"species.{action}", "species_id": record.get("id"), "name": record["name"]})
+        handle.setdefault("pending_audit", []).append({**changes, "action": f"species.{action}", "species_id": record.get("id"), "name": record["name"]})
         return {"species": record, "summary": self.summary(handle)}
 
     def save(self, handle: dict[str, Any], path: str | None = None, backups_root: str | None = None) -> dict[str, Any]:
@@ -542,50 +554,11 @@ class Service:
                 backup_warning = "数据库及本次历史版本已保存，但未能清理较早版本。请在历史版本中检查。"
 
         handle.update({"path": target, "name": Path(target).stem, "dirty": False, "meta": meta, "pending_audit": [], "revision": repository.revision(target), "histories": repository.history(target)})
+        handle["_species_dates"] = repository.species_dates(handle["records"], handle["histories"])
         handle.pop("validation", None)
         return {"success": True, "output_path": target, "summary": self.summary(handle), "backup_warning": backup_warning}
 
-    @staticmethod
-    def record_issues(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        issues = []
-        index: dict[str, list[dict]] = {}
-        for record in records: index.setdefault(record["name"], []).append(record)
-        for name, items in index.items():
-            if len(items) > 1: issues.append({"code": "DUPLICATE_NAME", "severity": "error", "species": name, "message": f"物种名称重复：{name}"})
-        for record in records:
-            name = record["name"]
-            def issue(code: str, message: str) -> None:
-                issues.append({"code": code, "severity": "warning" if record.get("disabled") else "error", "species": name, "message": f"{name}：{message}"})
-            if record.get("disabled"): issue("DISABLED_DRAFT", "草稿不参与计算或正式导出")
-            for x in models.validate_model(record.get("model", {}), record.get("disabled", False)): issue(x["code"], x["message"])
-            composition = record.get("composition", {})
-            if not composition or any(not isinstance(v, (float, int)) or not math.isfinite(v) or v <= 0 for v in composition.values()): issue("COMPOSITION_INVALID", "元素组成必须包含大于 0 的有限数值")
-            definition = models.REGISTRY.get(record.get("model", {}).get("type"))
-            if definition and definition.states and record.get("state") not in definition.states: issue("MODEL_STATE_MISMATCH", "相态不适用于该模型")
-            if record.get("model", {}).get("type") == "akinfiev-diamond" and record.get("charge") != 0: issue("MODEL_CHARGE_MISMATCH", "Akinfiev–Diamond 仅适用于中性水溶物种")
-            for key, value in record.get("valid_tp", {}).items():
-                if not isinstance(value, list) or len(value) != 2 or any(not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0 for x in value) or value[0] >= value[1]: issue("INVALID_TP_RANGE", f"{key} 必须是正数且下限小于上限")
-            activity = record.get("activity_parameters", {})
-            if "ion_size_angstrom" in activity:
-                size = activity["ion_size_angstrom"]
-                if not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0: issue("ACTIVITY_PARAMETER_INVALID", "离子尺寸 aᵢ 必须大于 0 Å")
-            reactants = record.get("reaction", {}).get("reactants", {})
-            if definition and definition.reaction_based:
-                if not reactants: issue("REACTION_REQUIRED", "需要填写形成反应")
-                if set(reactants) != set(record.get("dependencies", [])): issue("REACTION_DEPENDENCIES", "形成反应与引用物种不一致")
-                if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v == 0 for v in reactants.values()): issue("REACTION_COEFFICIENT", "反应系数必须是非零有限数值")
-                elif reactants and all(x in index for x in reactants):
-                    balance: dict[str, float] = {}; charge = 0.0
-                    for dep, coefficient in reactants.items():
-                        source = index[dep][0]; charge += coefficient * source.get("charge", 0)
-                        for symbol, amount in source.get("composition", {}).items(): balance[symbol] = balance.get(symbol, 0) + coefficient * amount
-                    if any(abs(balance.get(e, 0)-composition.get(e, 0)) > 1e-7 for e in set(balance) | set(composition)) or abs(charge-record.get("charge", 0)) > 1e-7: issue("REACTION_UNBALANCED", "形成反应的元素或电荷不守恒，请检查已有物种与计量系数")
-            for dependency in record.get("dependencies", []):
-                if dependency not in index: issue("MISSING_DEPENDENCY", f"缺少已有物种 {dependency}")
-                elif index[dependency][0].get("disabled") and not record.get("disabled"): issue("DISABLED_DEPENDENCY", f"引用的物种 {dependency} 是草稿")
-        _, _, cycles = _closure(index, [x for x in records if not x.get("disabled")])
-        for cycle in cycles: issues.append({"code": "DEPENDENCY_CYCLE", "severity": "error", "species": cycle[0], "message": "反应循环：" + " → ".join(cycle)})
-        return issues
+    record_issues = staticmethod(record_issues)
 
     def validate(self, handle: dict[str, Any]) -> dict[str, Any]:
         issues = self.record_issues(handle["records"])
@@ -629,7 +602,7 @@ class Service:
         require(not handle["read_only"], "READ_ONLY", "error.readOnly", "Import requires an editable database")
         requested = Path(args["path"]).expanduser().resolve(); path = requested; records = []
         if requested.suffix.lower() == ".rtdb":
-            _, records = repository.open_database(str(requested))
+            raise BridgeError("REVIEW_REQUIRED", "error.reviewRequired", "请使用“比较与合并数据库”导入 RTDB。")
         else:
             if requested.is_dir():
                 yaml_files = sorted([*requested.glob("*.yaml"), *requested.glob("*.yml")])
@@ -652,7 +625,7 @@ class Service:
             for index, item in enumerate(raw):
                 require(isinstance(item, dict) and (item.get("Name") or item.get("name")), "IMPORT_SCHEMA", "error.importSchema", f"Species[{index}] has no name")
                 if item.get("model", {}).get("type"):
-                    source = item.get("provenance") or {"provider": "Imported records JSON", "database": path.name, "source_path": str(requested)}
+                    source = item.get("provenance") or {"provider": "Imported records JSON"}
                     records.append(repository.normalize_species({**item, "provenance": source})); continue
                 try: import yaml
                 except ImportError as exc: raise BridgeError("YAML_UNAVAILABLE", "error.yamlUnavailable", "当前 Python 环境缺少 PyYAML，无法读取原生 YAML 模型；.rtdb 和结构化模型 JSON 仍可使用。") from exc
@@ -673,7 +646,11 @@ class Service:
                 standard_yaml = yaml.safe_dump(standard, allow_unicode=True, sort_keys=False).strip() if standard else ""
                 reaction_model = reaction_raw.get("ReactionStandardThermoModel", {}) if isinstance(reaction_raw, dict) else {}
                 reaction_yaml = yaml.safe_dump(reaction_model, allow_unicode=True, sort_keys=False).strip() if reaction_model else ""
-                records.append(repository.normalize_species({"name": name, "formula": formula, "composition": composition, "charge": item.get("Charge", item.get("charge", 0)), "state": item.get("AggregateState", item.get("state", "Unknown")), "model": {"type": "reaktoro-native", "parameters": standard, "parameters_yaml": standard_yaml}, "reaction": {"reactants": reactants, "model_parameters_yaml": reaction_yaml}, "dependencies": list(reactants), "provenance": {"provider": "Imported YAML" if path.suffix.lower() != ".json" else "Imported records JSON", "database": path.name, "source_path": str(requested)}}))
+                records.append(repository.normalize_species({"name": name, "formula": formula, "composition": composition, "charge": item.get("Charge", item.get("charge", 0)), "state": item.get("AggregateState", item.get("state", "Unknown")), "model": {"type": "reaktoro-native", "parameters": standard, "parameters_yaml": standard_yaml}, "reaction": {"reactants": reactants, "model_parameters_yaml": reaction_yaml}, "dependencies": list(reactants), "provenance": {"provider": "Imported YAML" if path.suffix.lower() != ".json" else "Imported records JSON"}}))
+        for row in records:
+            provenance = row.get("provenance", {})
+            if provenance.pop("source_path", None) and provenance.get("provider") in ("Imported YAML", "Imported records JSON"):
+                provenance.pop("database", None)
         preview = self.merge_preview(handle, records, args)
         return {**preview, "path": str(requested), "detected_source": str(path), "source_revision": repository.revision(path) if path.is_file() else None}
 
@@ -727,10 +704,17 @@ class Service:
 
     def commit_merge(self, handle: dict[str, Any], preview: dict[str, Any], action: str) -> None:
         if preview["import_count"] == 0 and preview.get("update_count", 0) == 0: return
+        previous_records = handle["records"]
+        previous = {x["id"]: repository.normalize_species(x)["fingerprint"] for x in previous_records}
         handle["records"] = [repository.normalize_species({**x, "id": x.get("id") or uuid.uuid4().hex}) for x in preview["combined_records"]]
         handle["dirty"] = True
         handle.pop("validation", None)
-        handle.setdefault("pending_audit", []).append({"action": action, "count": preview["import_count"], "updated": preview.get("update_count", 0), "renames": preview["rename_decisions"]})
+        handle.setdefault("pending_audit", []).append({
+            "added_ids": [x["id"] for x in handle["records"] if x["id"] not in previous],
+            "updated_ids": [x["id"] for x in handle["records"] if x["id"] in previous and x["fingerprint"] != previous[x["id"]]],
+            "record_changes": maintenance.audit_changes(previous_records, handle["records"]),
+            "action": action, "count": preview["import_count"], "updated": preview.get("update_count", 0),
+            "renames": [{k:v for k,v in entry.items() if k != "source"} for entry in preview["rename_decisions"]]})
 
     def import_commit(self, handle: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
         preview = self.import_preview(handle, args)
@@ -867,9 +851,16 @@ class Service:
         handle = self.handle(str(args.get("handle_id", "")))
         if op == "database.summary": return {"summary": self.summary(handle)}
         if op == "database.species_page": return self.page(handle, args)
+        if op == "database.species_index": return self.species_index(handle)
         if op == "database.species_options": return self.species_options(handle)
         if op == "species.details":
             details = copy.deepcopy(self.species(handle, args))
+            from .references import display_references
+            details["display_references"] = display_references(details.get("references", []))
+            from .record_checks import links
+            if sum(row["name"] == details["name"] for row in handle["records"]) == 1:
+                graph = links(handle["records"], details["name"])
+                details["links"] = {k: graph[k] for k in ("requires","used_by")}
             mass = details.get("provenance", {}).get("molar_mass_kg_mol")
             if isinstance(mass, (int, float)) and math.isfinite(mass): details["molar_mass_kg_mol"] = mass
             details["model_definition"] = next((item for item in models.definitions() if item["id"] == details.get("model", {}).get("type")), None)
@@ -877,7 +868,11 @@ class Service:
                 from .converted import parameter_definition, visible_parameters
                 details["model_definition"] = parameter_definition(details["model"])
                 details["model_parameters"] = visible_parameters(details["model"])
-            raw = details.get("model", {}).get("parameters_yaml")
+            if not handle["read_only"]:
+                details["species_dates"] = handle.get("_species_dates", {}).get(details["id"], {})
+                details["editable_parameters"] = species_edit.editable_parameters(details)
+            container, key = species_edit.native_data(details)
+            raw = container.get(key)
             if raw:
                 try:
                     import yaml
@@ -885,6 +880,10 @@ class Service:
                     if isinstance(parsed, list): parsed = [item for item in parsed if item is not None]
                     if isinstance(parsed, (dict, list)) and parsed: details["model_parameters"] = parsed
                 except Exception: pass  # Formatting must not prevent opening a record.
+            if details["model"].get("type") == "reaktoro-native" and details.get("editable_parameters"):
+                fields = details["editable_parameters"]
+                details["model_definition"] = {**(details.get("model_definition") or {}),
+                                               "label": fields[0]["name"].split(" / ")[0], "parameters": fields}
             return details
         if op == "species.evaluate": return self.evaluate(handle, args)
         if op == "species.create": return self.mutate_species(handle, "create", args)
@@ -892,6 +891,8 @@ class Service:
         if op == "species.delete": return self.mutate_species(handle, "delete", args)
         if op == "rtdb.save": return self.save(handle, backups_root=args.get("backups_root"))
         if op == "rtdb.save_as": return self.save(handle, str(args["path"]), backups_root=args.get("backups_root"))
+        if op == "rtdb.maintain":
+            return maintenance.request(self, handle, args.get("payload") or {}, args["backups_root"])
         if op == "rtdb.versions":
             from .database_versions import VersionStore
             require(not handle["read_only"], "READ_ONLY", "error.readOnly", "系统数据库没有个人历史版本。")
@@ -899,6 +900,10 @@ class Service:
         if op == "validate.database": return self.validate(handle)
         if op == "import.preview": return self.import_preview(handle, args)
         if op == "import.commit": return self.import_commit(handle, args)
+        if op == "export.portable":
+            from .portable import share
+            return share(handle, names=args.get("names"), path=args.get("path"), token=args.get("token"),
+                         include_calibration=args.get("include_calibration") is True)
         if op == "export.native_yaml": return self.export_native(handle, args)
         if op == "export.interpolation": return self.export_interpolation(handle, args)
         raise BridgeError("UNSUPPORTED_OPERATION", "error.unsupportedOperation", str(op))

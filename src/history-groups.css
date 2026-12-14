@@ -1,0 +1,38 @@
+.sim-history-panel .history-project-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-project-filter select {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.history-project + .history-project { margin-top: 15px; }
+.history-project h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 10px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.history-project h3 svg { flex: none; color: var(--accent); }
+.history-project h3 span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.history-project .result-history-meta { flex-wrap: wrap; gap: 5px 10px; }
+.history-project article > button > * { max-width: 100%; overflow-wrap: anywhere; }
+.sim-history-panel .sim-history-tabs, .sim-history-panel .sim-history-tools { flex-wrap: wrap; }
+.sim-history-panel .sim-history-tools > input { flex: 1 1 185px; }
+
+.history-compare-choice, .history-compare-bar {display:flex;align-items:center;gap:7px;min-width:0}
+.history-compare-choice {color:var(--accent);font-size:12px;cursor:pointer;margin:0 auto 11px 15px}
+.history-compare-choice input {margin:0;accent-color:var(--accent)}
+.result-history-panel .history-entry-actions {align-items:center;flex-wrap:wrap}
+.result-history-panel .history-compare-bar {width:100%;gap:12px}
+.history-compare-bar span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.history-compare-bar button {flex-shrink:0;font-size:13px}

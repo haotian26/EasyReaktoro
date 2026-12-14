@@ -25,7 +25,7 @@ describe('result explorer integration',()=>{
     const context:any=vm.createContext({parent,window:{addEventListener:(_name:string,fn:any)=>handlers.push(fn)},
       document:{addEventListener:vi.fn(),createElement:()=>node,querySelector:(query:string)=>query==='dialog[open]'?null:node,querySelectorAll:()=>[],body:{setAttribute:vi.fn(),removeAttribute:vi.fn(),classList:{contains:()=>false}}},
       renderPlots:vi.fn(),renderBookmarks:vi.fn(),updatePoint:vi.fn(),$:()=>node,L:(zh:string)=>zh,buildShell:vi.fn(),download:vi.fn(),stop:vi.fn(),cancelPointer:vi.fn(),
-      restoreView:vi.fn(),language:'zh',initialState:()=>({}),boot:async()=>{},model:null,state:null,rawPayload:null,slice:[],plotSpecs:[],hovering:null,
+      restoreView:vi.fn(),language:'zh',initialState:()=>({}),boot:async()=>{},model:null,state:null,rawPayload:null,slice:[],plotSpecs:[],hovering:null,overlays:[],
       Uint8Array,atob,Blob:class{stream(){return {pipeThrough:()=>null};}},DecompressionStream:class{},
       Response:class{text(){return new Promise<string>(resolve=>pending.push(resolve));}},copy:structuredClone});
     const installMock=vi.fn((payload:any)=>{context.model={...payload,points:[]};context.state={index:0,bookmarks:[]};});context.install=installMock;
@@ -34,8 +34,9 @@ describe('result explorer integration',()=>{
     const old=send({type:'load',revision:1,datasetKey:'old'}),current=send({type:'load',revision:2,datasetKey:'new'});
     pending[1]('{"name":"new"}');await current;pending[0]('{"name":"old"}');await old;
     expect(installMock).toHaveBeenCalledTimes(1);expect(context.model.name).toBe('new');
+    context.overlays.push({chart:'chart-1',title:'earlier run'});
     const inflight=send({type:'load',revision:3,datasetKey:'new'});await send({type:'clear',revision:4});
-    expect(context.model).toBeNull();pending[2]('{"name":"stale"}');await inflight;expect(context.model).toBeNull();
+    expect(context.overlays).toEqual([]);expect(context.model).toBeNull();pending[2]('{"name":"stale"}');await inflight;expect(context.model).toBeNull();
     expect(installMock).toHaveBeenCalledTimes(1);
   });
 });

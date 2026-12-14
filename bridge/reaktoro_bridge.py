@@ -9,6 +9,9 @@ from easyreaktoro_runtime.service import dispatch
 
 
 def main() -> None:
+    from easyreaktoro_runtime import distribution
+    if len(sys.argv) == 3 and sys.argv[1] == "--desktop-version":
+        distribution.DESKTOP_VERSION = sys.argv[2]
     for line in sys.stdin:
         request_id = None
         try:

@@ -153,12 +153,13 @@ class VersionStore:
         before, after = {row["id"]: row for row in old}, {row["id"]: row for row in current}
         added = [row["name"] for key, row in after.items() if key not in before]
         removed = [row["name"] for key, row in before.items() if key not in after]
-        changed = [{"name": row["name"], "previous_name": before[key]["name"],
+        changed = [{"id": key, "name": row["name"], "previous_name": before[key]["name"],
                     "fields": [field for field in row if field not in ("fingerprint", "id") and row[field] != before[key].get(field)]}
                    for key, row in after.items() if key in before and row["fingerprint"] != before[key]["fingerprint"]]
         return {"entry": item, "compared_with": "saved_database", "current_available": self.source.is_file(),
                 "changes": {"added": added, "removed": removed, "changed": changed},
-                "records": [{"name": row["name"], "formula": row["formula"], "state": row["state"]} for row in old],
+                "records": [{"id": row["id"], "name": row["name"], "formula": row["formula"], "state": row["state"]} for row in old],
+                "removed_records": [{"id": key, "name": row["name"]} for key, row in before.items() if key not in after],
                 "metadata_changed": {key: {"before": old_meta.get(key), "after": current_meta.get(key)}
                     for key in set(old_meta) | set(current_meta) if key not in ("modified_at", "schema") and old_meta.get(key) != current_meta.get(key)}}
 

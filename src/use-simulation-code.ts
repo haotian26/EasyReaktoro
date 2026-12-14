@@ -1,6 +1,7 @@
 import {t as tr} from './i18n';
 import {useEffect,useRef,useState} from 'react';
 import {encodeDraft,restoreDraft} from './draft-json';
+import {fixedIsOverridden,compositionIsControlled,diagramCompositionUnused} from './simulation-diagram';
 import {Config,readConfig,type SimSpecies} from './simulation-types';
 import {firstStagePoint} from './reaction-stages';
 import type {ReactionStageKey} from './simulation-types';
@@ -32,7 +33,12 @@ function finiteConfig(config:Config,items?:readonly SimSpecies[]){
  config=readConfig(config,{allowDraft:true});
  const labels:Record<string,string>={equilibrium_constraints:tr('平衡目标','Equilibrium targets'),titrant:tr('pH 调节物质','pH adjustment substance'),schedule:tr("反应条件", "Reaction conditions"),parameters:tr("参数", "Parameter"),overrides:tr("单独调整", "Local adjustment"),positions:tr("路径位置", "Path positions"),rounds:tr("轮次", "Rounds"),value:tr("数值", "Value"),path_step:tr("每步变化", "Change per step"),round_step:tr("每轮变化", "Change per round"),other_step:tr("另一方向的变化", "Change in the other direction"),loops:tr("反应路径设置", "Reaction path settings"),base:tr("基础条件", "Base conditions"),inner:tr("反应路径", "Reaction path"),outer:tr("反应轮次", "Reaction rounds"),count:tr("次数", "Count"),start:tr("起点", "Start"),end:tr("终点", "End"),step:tr("步长", "Step size"),values:tr("数列", "Sequence"),materials:tr("初始物质", "Initial materials"),inputs:tr("投料", "Input"),amount:tr("数量", "Amount"),points:tr("温压点", "Temperature–pressure point"),round_conditions:tr("单独设置的轮次", "Individually adjusted rounds"),round:tr("轮次", "Rounds"),temperature_c:tr("温度", "Temperature"),pressure_bar:tr("压力", "Pressure"),temperature_increment_c:tr("每轮温度变化", "Temperature change per round"),pressure_increment_bar:tr("每轮压力变化", "Pressure change per round"),cycles:tr("反应轮数", "Number of reaction rounds"),routes:tr("物料来源", "Material sources"),reaction_stages:tr("反应组成", "Reaction inputs"),first_start:tr("首次起点", "First starting point"),first_following:tr("首轮后续位置", "Remaining positions in the first round"),later_start:tr("后续轮起点", "Starting points in later rounds"),later_following:tr("后续轮其余位置", "Remaining positions in later rounds"),fraction:tr("取用比例", "Fraction taken"),fallback_fraction:tr("首次份数", "Initial portions"),lag:tr("来源轮次", "Source round"),ion_size_overrides:tr("离子尺寸", "Ion size"),a_angstrom:tr("尺寸参数", "Size parameter"),balance_tolerance_mol:tr("守恒误差容限", "Balance tolerance")};
  const visit=(v:any,path:string)=>{if(typeof v==='number' && !Number.isFinite(v))throw new CodeSyncError(path+tr(" 的数值尚未填完整，请补全后切换。", " has an incomplete numeric value. Complete it before switching."));if(v && typeof v==='object')Object.entries(v).forEach(([k,x])=>visit(x,path+' → '+(labels[k] || (/^\d+$/.test(k)?tr(`第 ${Number(k)+1} 项`,`Item ${Number(k)+1}`):k))));};
- const {points,cycles,routes,reaction_stages,schedule,loops,materials,equilibrium_constraints,...parameters}=config;
+ const {points,cycles,routes,reaction_stages,schedule,loops,materials,equilibrium_constraints,diagram,...parameters}=config;
+ if(config.calculation_type==='predominance'){
+  const checked=diagram?{...diagram,axis_history:undefined,fixed:diagram.fixed.filter(c=>!fixedIsOverridden(diagram,c)),compositions:Object.fromEntries(Object.entries(diagram.compositions).filter(([id])=>!compositionIsControlled(diagram,id)))}:diagram;
+  const checkedMaterials=materials.map(material=>({...material,inputs:material.inputs.filter(row=>!(Number.isNaN(row.amount)&&diagram&&diagramCompositionUnused(diagram,material.id)))}));
+  visit({...parameters,materials:checkedMaterials,diagram:checked},tr('优势图设置','Diagram settings'));return config;
+ }
  // Validate unfinished target values where they are actually used, without
  // filling or deleting the original drafts sent to the notebook and history.
  const incomplete=(value:unknown):boolean=>typeof value==='number'?!Number.isFinite(value):!!value&&typeof value==='object'&&Object.values(value).some(incomplete);

@@ -1,0 +1,148 @@
+/* Both grids follow the width of the resizable list, not the window. */
+.workspace-page .species-panel{container:records / inline-size}
+.workspace-page .table-toolbar{border-bottom:none;padding-bottom:4px}
+.workspace-page .element-filter span,.related-bar span,.collection-list .group-name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-page .element-filter svg{flex:none}
+.library-toolbar,.library-dates,.lib-related,.collection-actions,.collection-list>div,.compare-options,.compare-trial,.lib-batch{
+  display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap
+}
+.library-toolbar{padding:2px 8px 8px;flex:none}
+.library-toolbar button,.collection-dialog button:not(.modal-actions button),.lib-link,.compare-options button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;
+  padding:4px 7px;border:0;border-radius:6px;background:none;color:var(--muted);font-size:12px;font-weight:600
+}
+.library-toolbar button:hover:not(:disabled),.collection-dialog button:not(.modal-actions button):hover,.lib-link:hover,.compare-options button:hover,.compare-options button[aria-pressed=true]{
+  color:var(--accent);background:var(--accent-soft)
+}
+.library-toolbar .lib-action,.compare-options button{color:var(--text)}
+.library-toolbar .emphasis,.library-toolbar .lib-clear,.lib-link,.collection-dialog .collection-actions button,.collection-dialog .collection-list .group-add{color:var(--accent)}
+.library-toolbar .lib-action svg,.lib-link svg,.collection-dialog button svg,.library-toolbar .lib-clear svg,.related-bar button svg{width:14px;height:14px;flex:none}
+.library-toolbar .lib-scope{flex:1 1 110px;min-width:96px;max-width:100%;height:29px;padding:3px 6px;color:var(--text);font-size:12px;text-overflow:ellipsis}
+.related-bar{padding:8px;border-bottom:1px solid var(--line)}
+.related-bar span{flex:1;font-weight:600;font-size:12px}
+.lib-note,.lib-issues,.lib-batch{color:var(--muted);font-size:12px;line-height:1.45;margin:0 10px 7px}
+.lib-issues{align-self:flex-start;color:var(--accent)}
+.lib-batch{flex:none;margin:0 0 8px}
+.lib-batch span{margin-left:8px}
+.sim-filterbar .lib-simulation-select{max-width:13rem;text-overflow:ellipsis}
+.workspace-page .species-panel .filter-row{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);align-items:center;
+  padding:7px 8px;border-top:1px solid var(--line)
+}
+.workspace-page .species-panel .filter-row>select{width:100%;max-width:none;min-width:0;text-overflow:ellipsis}
+.species-panel .filter-row>select:nth-of-type(2){grid-column:2/-1}
+.species-panel .filter-row>select:nth-of-type(3){grid-column:1/-1}
+.species-panel .filter-row:has(.clear-filter)>select:nth-of-type(3){grid-column:1/3}
+.species-panel .filter-row .clear-filter{grid-row:2;grid-column:3;justify-self:end;margin:0;max-width:100%}
+.library-dates{grid-column:1/-1;width:100%;min-width:0;font-size:12px}
+.library-dates input,.workspace-page .library-dates select{
+  background-color:var(--surface-soft);color:var(--text);font:inherit;flex:1;min-width:0;border:1px solid var(--line-strong);border-radius:7px;padding:4px;height:30px
+}
+.workspace-page .library-dates select{padding-right:20px}
+.library-dates [role=alert]{width:100%}
+.lib-checks [role=alert],.lib-note[role=alert],.library-dates [role=alert],.collection-dialog [role=alert],.species-compare [role=alert]{color:var(--danger);overflow-wrap:anywhere}
+.workspace-page .clear-filter{margin-left:auto;font-size:12px}
+.lib-row{
+  --cols:minmax(0,1.55fr) minmax(0,1fr) minmax(0,.72fr) minmax(0,.72fr);
+  display:grid;grid-template-columns:18px 23px minmax(0,1fr);padding-left:9px;align-items:center;border-bottom:1px solid var(--line)
+}
+.lib-row:last-child,.workspace-page .lib-row .species-row{border-bottom:0}
+.lib-row input,.compare-options input{width:14px;height:14px;margin:0;cursor:pointer;accent-color:var(--accent)}
+.lib-row input{justify-self:start}
+.lib-star{padding:0;width:23px;height:28px;display:grid;place-items:center;background:none;color:var(--muted-2)}
+.lib-star[aria-pressed=true],.lib-star:hover{color:var(--amber)}
+.lib-head{background:var(--surface-soft);color:var(--muted);border-bottom:0}
+.lib-head>svg{justify-self:center}
+.workspace-page .lib-row .species-row,.workspace-page .lib-row .table-header{grid-template-columns:var(--cols);padding-left:6px;gap:8px;min-width:0}
+.workspace-page .lib-row .table-header{color:var(--muted)}
+.workspace-page .lib-row .species-row.selected::before{display:none}
+.lib-row:has(.species-row.selected){box-shadow:inset 3px 0 var(--accent);background:var(--accent-soft)}
+.lib-row:has(.species-row:hover){background:var(--accent-soft)}
+.lib-row:has(.species-row.selected) .species-row{background:none}
+.workspace-page .table-footer{flex-wrap:wrap}
+.workspace-page .table-footer>span{max-width:100%;flex-wrap:wrap}
+.workspace-page .table-footer>span:last-child{margin-left:auto}
+.workspace-page .inspector-title h2,.lib-checks,.lib-impact{overflow-wrap:anywhere}
+.workspace-page .inspector-title>div{min-width:0}
+.workspace-page .inspector-tabs button{white-space:normal}
+.lib-related,.lib-impact{background:var(--surface-soft);border-radius:8px;padding:6px 10px;justify-content:space-between;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.record-links .lib-link,.report-list .lib-link{font-size:inherit;overflow-wrap:anywhere;text-align:left;min-height:22px;padding:2px 4px}
+.lib-impact{grid-column:1/-1;line-height:1.6}
+.lib-checks{font-size:13px;line-height:1.6}
+.lib-checks h3,.lib-checks p{margin:0 0 10px}
+@container records (max-width:450px){
+  .lib-row{--cols:minmax(0,1.65fr) minmax(0,1fr) minmax(0,.75fr)}
+  .lib-row :is(.table-header,.species-row)>:nth-child(4){display:none}
+  .library-toolbar{gap:3px}
+  .library-toolbar .lib-action,.library-toolbar .lib-clear{padding:4px 5px;gap:3px}
+  .workspace-page .library-dates select{flex:1 0 100%;max-width:100%}
+  .workspace-page .species-panel .filter-row{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 82px}
+  .workspace-page .element-filter{max-width:105px}
+}
+@container records (max-width:365px){
+  .lib-row{--cols:minmax(0,1.5fr) minmax(0,1fr)}
+  .lib-row :is(.table-header,.species-row)>:nth-child(3){display:none}
+  .library-toolbar .lib-scope{flex-basis:100%}
+  .library-toolbar .lib-action{margin-right:auto}
+  .workspace-page .table-toolbar{flex-wrap:wrap}
+  .workspace-page .search-box{flex-basis:100%}
+  .workspace-page .element-filter:first-of-type{max-width:70%}
+}
+.modal:has(.collection-dialog){max-height:calc(100vh - 44px);overflow:auto}
+.collection-dialog p{font-size:13px;color:var(--muted);line-height:1.5;margin:8px 0 12px;overflow-wrap:anywhere}
+.collection-dialog form input{width:100%;padding:9px 10px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface-soft);color:var(--text)}
+.collection-dialog small{color:var(--muted);font-size:12px}
+.collection-list{max-height:42vh;overflow:auto}
+.collection-list>div{border-bottom:1px solid var(--line);gap:3px;padding:4px 0}
+.collection-dialog .collection-list .group-name{justify-content:flex-start;flex:1;min-width:70px;color:var(--text);font-size:13px}
+.collection-list .group-name small{margin-left:auto;font-variant-numeric:tabular-nums}
+.collection-list h3{font-size:13px;margin:16px 0 6px}
+.collection-actions{margin:8px 0}
+.modal.wide:has(.species-compare){width:min(1120px,calc(100vw - 54px));padding:18px 20px}
+.species-compare{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 157px);min-height:270px;color:var(--text);font-size:13px;line-height:1.5}
+.compare-options{flex:none}
+.compare-options button{padding:6px 12px;font-size:13px}
+.compare-options label{display:flex;align-items:center;gap:5px;margin-left:auto}
+.compare-trial{align-items:end;gap:12px}
+.compare-trial .database-trial-grid{margin:0;flex:1 1 420px;max-width:560px}
+.compare-trial .primary{min-height:35px}
+.compare-note,.compare-trial p{margin:0;font-size:12px;color:var(--muted)}
+.compare-scroll{border:1px solid var(--line);border-radius:9px;overflow:auto;min-height:120px;flex:1 1 auto;overscroll-behavior:contain}
+.compare-scroll table{width:100%;border-spacing:0;border-collapse:separate;table-layout:fixed;user-select:text;text-align:left}
+.compare-scroll :is(th,td){padding:9px 12px;vertical-align:top;overflow-wrap:anywhere;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px}
+.compare-scroll tr>:last-child{border-right:none}
+.compare-scroll tbody tr:last-child>*{border-bottom:none}
+.compare-scroll th{background:var(--surface-soft);text-align:left}
+.compare-scroll th:first-child{position:sticky;left:0;z-index:1;width:165px}
+.compare-scroll thead th{position:sticky;top:0;z-index:2}
+.compare-scroll thead th:first-child{z-index:3}
+.compare-scroll tbody th{font-weight:550;color:var(--muted);font-size:12px}
+.compare-scroll tr:hover td{background:var(--accent-soft)}
+.compare-scroll td{font-variant-numeric:tabular-nums}
+.compare-scroll pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.compare-scroll small{display:block;color:var(--muted)}
+.compare-scroll .reference-list article{padding:0;border:none;background:transparent;font-size:13px;line-height:1.55}
+.reference-list details{margin-top:5px;color:var(--muted);font-size:12px}
+.reference-list summary{cursor:pointer}
+
+
+.workspace-page .lib-star,.lib-issues{border:none;border-radius:5px;appearance:none;background:none}
+.lib-star:hover{background:var(--surface-soft)}
+.workspace-page .table-toolbar .search-box{min-height:32px;padding:3px 8px}
+.workspace-page .table-toolbar .search-box input{height:24px;min-height:0;padding:2px}
+.workspace-page .table-toolbar .element-filter{max-width:min(38%,160px);height:32px}
+.workspace-page .table-toolbar .element-filter:nth-of-type(2){max-width:64px}
+.workspace-page .filter-row select{min-height:31px}
+.workspace-page .inspector-tabs{gap:0}
+.workspace-page .inspector-tabs button{padding:7px 6px}
+.lib-row .lib-star:focus-visible{outline:1px solid var(--accent)}
+.library-dates label{position:relative;flex:1;min-width:0}
+.library-dates label input{width:100%;min-height:31px}
+.library-dates label:not([data-empty=""]):not(:focus-within) input{color:transparent}
+.library-dates label:not([data-empty=""]):not(:focus-within)::after{
+  position:absolute;inset:1px 22px 1px 2px;display:flex;align-items:center;pointer-events:none;
+  padding-left:6px;background:var(--surface-soft);color:var(--muted);content:attr(data-empty)
+}
+@container records (max-width:365px){
+  .workspace-page .table-toolbar .element-filter:first-of-type{max-width:65%}
+}

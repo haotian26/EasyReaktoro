@@ -19,7 +19,7 @@ def program_cells():
     from .simulation import Simulation
     from .simulation_process import ProcessInventory
     from .simulation_code import CELL_FIELDS
-    bind_parameters = 'snapshot = copy.deepcopy(snapshot)\nsnapshot["config"].update({\n' + ''.join(f'    {name!r}: ' + (f"locals().get({name!r}, snapshot['config'].get({name!r}))" if name in ('schedule', 'loops', 'points', 'cycles', 'reaction_stages', 'routes', 'equilibrium_constraints') else name) + ',\n' for names in CELL_FIELDS.values() for name in names) + '})\n'
+    bind_parameters = 'snapshot = copy.deepcopy(snapshot)\nsnapshot["config"].update({\n' + ''.join(f'    {name!r}: ' + (f"locals().get({name!r}, snapshot['config'].get({name!r}))" if name in ('schedule', 'loops', 'points', 'cycles', 'reaction_stages', 'routes', 'equilibrium_constraints', 'calculation_type', 'diagram') else name) + ',\n' for names in CELL_FIELDS.values() for name in names) + '})\n'
     def methods(*names):
         chunks = []
         for name in names:
@@ -114,7 +114,7 @@ def execute_program(document, snapshot, progress, emit, output_directory, namesp
                      execution_config=execution_config, LoopPlan=LoopPlan)
     # Older custom runtime cells can refer to retained legacy coordinates even
     # when the visible conditions cell now defines only the active loops.
-    namespace.update({name: copy.deepcopy(snapshot['config'].get(name)) for name in ('schedule', 'loops', 'points', 'cycles', 'reaction_stages', 'routes', 'equilibrium_constraints')})
+    namespace.update({name: copy.deepcopy(snapshot['config'].get(name)) for name in ('schedule', 'loops', 'points', 'cycles', 'reaction_stages', 'routes', 'equilibrium_constraints', 'calculation_type', 'diagram')})
     for cell in document['cells']:
         progress(code_cell=cell['id'], code_cell_title=cell['title'])
         exec(compile(cell['source'], f"cell:{cell['id']}", 'exec'), namespace)
@@ -159,11 +159,19 @@ def validate_record(record, index, schemas=None):
             raise ValueError(f'{label} 需要有效的有限数值。')
     number(summary['temperature_c'], 'temperature_c', -273.149999)
     number(summary['pressure_bar'], 'pressure_bar', 1e-9)
-    number(summary.get('max_component_balance_error_mol'), 'max_component_balance_error_mol', 0)
+    failed_node = summary.get('diagram_status') == 'failed'
+    if failed_node:
+        if not isinstance(summary.get('diagram_error'), str) or not summary['diagram_error'] or record['balances'] or summary.get('max_component_balance_error_mol') is not None:
+            raise ValueError('A failed grid node must contain its diagnostic and no claimed balance result.')
+    else:
+        number(summary.get('max_component_balance_error_mol'), 'max_component_balance_error_mol', 0)
     for row in record['species']:
         if not isinstance(row['species'], str) or not row['species']:
             raise ValueError('物种名称必须为非空字符串。')
-        number(row['amount_mol'], 'amount_mol', 0)
+        if failed_node:
+            if row['amount_mol'] is not None: raise ValueError('Failed grid nodes cannot contain calculated species amounts.')
+        else:
+            number(row['amount_mol'], 'amount_mol', 0)
     for row in record['balances']:
         for key in ('input_mol', 'output_mol', 'error_mol'):
             number(row[key], key)
@@ -194,7 +202,7 @@ def validate_record(record, index, schemas=None):
         if not isinstance(row, dict) or not isinstance(row.get('constraint_id'), str) or row['constraint_id'] in seen_constraints:
             raise ValueError('每点平衡约束记录需要唯一编号。')
         seen_constraints.add(row['constraint_id'])
-        if row.get('kind') not in ('ph', 'fugacity') or not isinstance(row.get('exchange_formula'), str):
+        if row.get('kind') not in ('ph', 'fugacity', 'eh', 'pe', 'activity', 'charge') or not isinstance(row.get('exchange_formula'), str):
             raise ValueError('平衡约束记录需要类型及交换化学式。')
         for key in ('target', 'actual', 'residual', 'exchange_mol', 'cumulative_exchange_mol'):
             number(row.get(key), key)

@@ -115,7 +115,9 @@ def _solve_3x3(matrix: list[list[float]], vector: list[float]) -> list[float]:
 
 def fit_mrb(rows: list[dict[str, Any]], value_kind: str = "pK") -> dict[str, Any]:
     require(len(rows) >= 3, "MRB_FIT_POINTS", "error.mrbFitPoints", "至少需要 3 组温度、压力和平衡常数数据")
-    require(value_kind in ("pK", "logK"), "MRB_FIT_VALUE_KIND", "error.mrbFitValueKind", value_kind)
+    require(value_kind in ("pK", "logK", "lnK"), "MRB_FIT_VALUE_KIND", "error.mrbFitValueKind", value_kind)
+    # The fitted basis uses pK of dissociation. Report residuals in the input unit.
+    scale = {"pK": 1.0, "logK": -1.0, "lnK": -math.log(10.0)}[value_kind]
     samples = []
     for index, row in enumerate(rows):
         try:
@@ -125,7 +127,7 @@ def fit_mrb(rows: list[dict[str, Any]], value_kind: str = "pK") -> dict[str, Any
         except (KeyError, TypeError, ValueError) as exc:
             raise BridgeError("MRB_FIT_ROW", "error.mrbFitRow", f"第 {index + 1} 行必须包含有效的 T、P 和数值") from exc
         require(all(math.isfinite(x) for x in (temperature, pressure, observed)) and temperature > 0 and pressure > 0, "MRB_FIT_ROW", "error.mrbFitRow", f"第 {index + 1} 行数据无效")
-        pk = observed if value_kind == "pK" else -observed
+        pk = observed / scale
         samples.append((temperature, pressure, observed, pk, _mrb_basis(temperature, pressure)))
     scales = [math.sqrt(sum(sample[4][column] ** 2 for sample in samples)) for column in range(3)]
     require(all(scale > 1e-14 for scale in scales), "MRB_FIT_SINGULAR", "error.mrbFitSingular", "温压点分布不足以拟合 MRB 参数")
@@ -140,7 +142,7 @@ def fit_mrb(rows: list[dict[str, Any]], value_kind: str = "pK") -> dict[str, Any
     observed_values = [sample[2] for sample in samples]
     for temperature, pressure, observed, _, basis in samples:
         fitted_pk = sum(coefficient * feature for coefficient, feature in zip(coefficients, basis))
-        fitted = fitted_pk if value_kind == "pK" else -fitted_pk
+        fitted = fitted_pk * scale
         residual = observed - fitted
         squared_errors.append(residual * residual)
         fitted_rows.append({"temperature_K": temperature, "pressure_Pa": pressure, "observed": observed, "fitted": fitted, "residual": residual})
@@ -192,7 +194,7 @@ def _ad(params: dict[str, float], temperature_k: float, pressure_pa: float) -> d
 
 
 REGISTRY: dict[str, ModelDefinition] = {
-    "converted-standard-state": ModelDefinition("converted-standard-state", "转换标准态模型", "保留来源方程、分段热容、相变及参考态约定的版本化模型；可计算，可修改备注和活度参数，当前不提供方程参数编辑器。", (), None, creatable=False),
+    "converted-standard-state": ModelDefinition("converted-standard-state", "转换标准态模型", "保留来源方程、分段热容、相变和参考态约定。", (), None, creatable=False),
     "reaktoro-native": ModelDefinition("reaktoro-native", "Reaktoro 数据", "使用数据库已有的热力学参数。可以选取已有物种，不支持在这里新建此类模型。", (), None, True, False),
     "modified-ryzhenko-bryzgalin": ModelDefinition("modified-ryzhenko-bryzgalin", "Modified Ryzhenko–Bryzgalin", "根据形成反应的平衡常数模型和依赖物种计算目标物种标准态性质。", (
         Parameter("pK0", "参考 pK", "1", "298.15 K 参考项"), Parameter("Azz", "溶剂项 Azz", "1", "MRB 溶剂修正系数"), Parameter("Bzz", "溶剂项 Bzz", "K", "MRB 温度修正系数")), _mrb, reaction_based=True),

@@ -100,6 +100,8 @@ def load_settings(path, size="preview"):
                 "SIMULATION_FILE", "error.simulationInput", "文件不是受支持的 EasyReaktoro 模拟设置")
         from .simulation_reactions import normalize_reaction_stages
         require(isinstance(payload.get("config"), dict), "SIMULATION_FILE", "error.simulationInput", "模拟设置须包含有效配置")
+        from .analysis import project_info
+        project_info(payload["config"].get("project"))
         normalize_reaction_stages(payload["config"])
         editor = payload.get("code_editor")
         if isinstance(editor, dict) and isinstance(editor.get("config"), dict):

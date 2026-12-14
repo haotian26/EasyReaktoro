@@ -4,6 +4,7 @@ import base64
 import csv
 import gzip
 import json
+from itertools import islice
 import os
 from pathlib import Path
 import uuid
@@ -89,22 +90,15 @@ def rebuild_tables(root):
     return writer.counts
 
 
-def explorer_payload(root, cycle=None, start=0, stop=None):
+def explorer_payload(root, cycle=None, start=0, stop=None, *, point_records=None):
     summary, species = [], []
     columns = None
-    eligible = 0
     species_columns = ['run_index', 'species', 'formula', 'phase_type', 'amount_mol', 'inlet_amount_mol',
                        'delta_amount_mol', 'molality', 'activity', 'activity_coefficient']
-    for record in records(root):
+    if point_records is None:
+        point_records = islice((r for r in records(root) if cycle is None or r['summary']['pass'] == cycle), start, stop)
+    for record in point_records:
         row = record['summary']
-        if cycle is not None and row['pass'] != cycle:
-            continue
-        index = eligible
-        eligible += 1
-        if index < start:
-            continue
-        if stop is not None and index >= stop:
-            break
         if columns is None:
             columns = list(row)
         summary.append([row.get(k) for k in columns])
@@ -112,7 +106,7 @@ def explorer_payload(root, cycle=None, start=0, stop=None):
     config = json.loads((Path(root)/'simulation.ersim.json').read_text())['config']
     metadata = json.loads((Path(root)/'metadata.json').read_text())
     report = json.loads((Path(root)/'status.json').read_text())
-    provenance = {k: metadata[k] for k in ('database', 'runtime_version', 'warnings', 'source_file_unchanged', 'execution', 'loop_axes', 'field_info') if k in metadata}
+    provenance = {k: metadata[k] for k in ('database', 'runtime_version', 'warnings', 'source_file_unchanged', 'execution', 'loop_axes', 'field_info', 'diagram', 'failed_points', 'element_basis') if k in metadata}
     provenance.update(method=('Custom Python simulation at saved samples' if metadata.get('execution', {}).get('mode') == 'custom' else 'Equilibrium at saved samples'), solute_activity_standard='molality',
                       activity_model=config.get('activity_model'), gas_model=config.get('gas_model'),
                       expected_points=report['total'], completed_points=len(summary),

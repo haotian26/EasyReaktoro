@@ -41,8 +41,8 @@ export function SpeciesPreview({item,handleId,rect,id,cache}:{item:SimSpecies;ha
    if(typeof value==='object')Object.entries(value).forEach(([k,v])=>collect(v,[...path,k]));else rows.push({key:path.join(' / '),value});
  };
  if(details)collect(details.model_parameters||details.model?.parameters,[]);
- const reference=details?.references?.[0];
- const referenceText=typeof reference==='string'?reference:reference&&(reference.citation||reference.text||[reference.authors,reference.year,reference.title,reference.journal,reference.doi].filter(Boolean).join(' · '));
+ const reference=(details?.display_references ?? details?.references)?.[0];
+ const referenceText=typeof reference==='string'?reference:reference&&(reference.raw||reference.citation||reference.text||[reference.authors,reference.year,reference.title,reference.journal,reference.doi].filter(Boolean).join(' · '));
  const displayed=rows.slice(0,6);
  return createPortal(<aside ref={card} className="species-peek" role="tooltip" id={id} style={{...position,pointerEvents:'none'}}>
    <div className="species-peek-title"><strong>{item.name}</strong><span><ChemicalFormula value={item.formula}/> · {item.phase?PHASE_LABELS[item.phase]:item.state} {tr("· 电荷 ", "· Charge ")}{item.charge>0?'+':''}{item.charge}</span></div>

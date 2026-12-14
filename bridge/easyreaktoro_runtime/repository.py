@@ -289,9 +289,8 @@ def create(path: str, name: str, runtime_version: str = "", base: dict[str, Any]
         initialize(conn)
         stamp = now(); base = base or {}
         set_metadata(conn, {"schema": SCHEMA_ID, "id": uuid.uuid4().hex, "name": name or target.stem, "base_provider": base.get("provider", ""), "base_name": base.get("name", ""), "runtime_version": runtime_version, "fingerprint": base.get("fingerprint", ""), "created_at": stamp, "modified_at": stamp})
-        for record in records or []:
-            insert_species(conn, record)
-        audit(conn, "create", {"species_count": len(records or [])})
+        ids = [insert_species(conn, record)["id"] for record in records or []]
+        audit(conn, "create", {"species_count": len(ids), "added_ids": ids})
 
 
 def database_info(path: str) -> dict[str, Any]:
@@ -373,3 +372,61 @@ def save(path: str, meta: dict[str, Any], records: list[dict[str, Any]], action:
             conn.execute("INSERT INTO validation(status,report_json,created_at) VALUES (?,?,?)", (validation["status"], _json(validation), validation["checked_at"]))
         audit(conn, action, {"species_count": len(records)})
     return updated
+
+
+def species_dates(records, histories):
+    """Recover only dated, attributable events. Ignore whole-file saves and validations."""
+    result = {}
+    by_name = {}
+    for row in records:
+        name = row["name"]
+        by_name[name] = row["id"] if name not in by_name else None
+    events = []
+    for action, raw, when in histories.get("audit", []):
+        data = _loads(raw, {})
+        if isinstance(data, dict):
+            events.append((action, data, when))
+    # Replay recorded renames backwards so a recycled name cannot inherit older dates.
+    initial = None
+    ambiguous = False
+    for action, data, when in reversed(events):
+        def identifiers(key):
+            items = data.get(key)
+            return [x for x in items if isinstance(x, str)] if isinstance(items, list) else []
+        sid = data.get("species_id") if isinstance(data.get("species_id"), str) else None
+        name = data.get("name") if isinstance(data.get("name"), str) else None
+        if action == "species.delete" and name:
+            by_name[name] = sid
+        if action in ("species.update", "species.restore") and name and isinstance(data.get("old_name"), str):
+            by_name.pop(name, None)
+            by_name[data["old_name"]] = sid
+        if action == "conversion" or (action == "create" and "added_ids" not in data):
+            initial = (data.get("active", data.get("species_count")), when)
+        if action in ("import.commit", "compose.commit") and data.get("count") and "added_ids" not in data:
+            ambiguous = True
+        added = identifiers("added_ids")
+        changed = identifiers("updated_ids")
+        names = identifiers("species") or identifiers("names")
+        if action in ("species.create", "species.update"):
+            (added if action == "species.create" else changed).append(sid or by_name.get(name))
+        elif action.startswith(("species.create.", "add-", "add_")):
+            added.extend(by_name.get(n) for n in names)
+        elif action in ("species.references.update", "calibrate-source-constants-native-MRB"):
+            changed.extend(by_name.get(n) for n in names)
+        changed.extend(by_name.get(n) for n in identifiers("refreshed_notes"))
+        for ident in changed:
+            if ident:
+                result.setdefault(ident, {}).setdefault("modified", when)
+        for ident in added:
+            if ident:
+                result.setdefault(ident, {}).update(entered=when, batch=action not in ("species.create",))
+            else:
+                ambiguous = True
+        if action == "species.create" or (action == "species.restore" and sid in added):
+            by_name.pop(name, None)
+    if initial and not ambiguous:
+        remaining = {i for i in by_name.values() if i and "entered" not in result.get(i, {})}
+        if len(remaining) == initial[0]:
+            for ident in remaining:
+                result.setdefault(ident, {}).update(entered=initial[1], batch=True)
+    return result

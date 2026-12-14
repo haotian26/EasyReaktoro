@@ -16,8 +16,10 @@ import time
 import uuid
 
 from .errors import require
+from .distribution import bind, differences, verify_revision
 from .simulation_storage import atomic_json, records, rebuild_tables, explorer_payload, packed_payload, write_explorer
 from .simulation_loops import execution_shape, LoopPlan
+from .simulation_index import PointIndex
 
 PREVIEW_SPECIES_ROWS = 500_000
 
@@ -51,9 +53,14 @@ def result_destination(parent, name):
     if not info['exists']:
         return info
     index = 2
-    while (parent / result_folder_name(f'{name} {index}')).exists():
+    while True:
+        suffix = f' {index}'
+        base = path.name.encode('utf-8')[:240-len(suffix)].decode('utf-8', 'ignore').rstrip()
+        candidate = parent / (base + suffix)
+        if not candidate.exists() and not candidate.is_symlink():
+            info['suggested_name'] = candidate.name
+            break
         index += 1
-    info['suggested_name'] = result_folder_name(f'{name} {index}')
     try:
         require(path.is_dir() and not path.is_symlink(), 'SIMULATION_FILE', 'error.simulationInput', '此位置不是计算结果文件夹，请另存为其他名称。')
         manifest = path / 'run.json'
@@ -107,7 +114,7 @@ def digest(path):
 
 
 def database_source(handle):
-    source = {'kind': handle['kind'], 'name': handle.get('name'), 'group': handle.get('group'),
+    source = {'id': handle.get('meta', {}).get('id'), 'kind': handle['kind'], 'name': handle.get('name'), 'group': handle.get('group'),
               'path': handle.get('path'), 'dirty': bool(handle.get('dirty')),
               'required_reaktoro_version': handle.get('meta', {}).get('required_reaktoro_version')}
     source['records_sha256'] = hashlib.sha256(json.dumps(handle['records'], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -119,9 +126,9 @@ def database_source(handle):
 class Jobs:
     def __init__(self):
         self.jobs = {}
-        atexit.register(self.close)
 
     def close(self):
+        atexit.unregister(self.close)
         for job_id, job in list(self.jobs.items()):
             process = job.get('process')
             if process is not None:
@@ -134,10 +141,14 @@ class Jobs:
 
     def start(self, handle, config, directory, code_editor=None, result_name=None, overwrite_token=None):
         from .simulation import normalize_config
+        atexit.unregister(self.close)
+        atexit.register(self.close)
+        verify_revision(handle)
         source = database_source(handle)
         from .simulation_program import prepare_program, readable_program
         config, program, execution = prepare_program(config, code_editor)
         config, audit = normalize_config(config, handle['records'], source)
+        source = bind(source, handle['records'], config)
         if code_editor is not None:
             from .simulation_code import validate_editor
             code_editor = validate_editor(code_editor)
@@ -152,17 +163,23 @@ class Jobs:
             atomic_json(root/'input.json', snapshot)
             (root/'program.py').write_text(readable_program(program), encoding='utf-8')
             saved_editor = {'version': 1, 'mode': (code_editor or {}).get('mode', 'ui'), 'document': program, 'config': config, 'dirty': False}
-            atomic_json(root/'simulation.ersim.json', {'format': 'easyreaktoro-simulation', 'schema_version': 2, 'config': config, 'database': source, 'code_editor': saved_editor})
+            atomic_json(root/'simulation.ersim.json', {'format': 'easyreaktoro-simulation', 'schema_version': 2, 'config': config, 'database': {k: v for k, v in source.items() if k != 'path'}, 'code_editor': saved_editor})
             atomic_json(root/'run.json', {'format': 'easyreaktoro-run', 'schema_version': 1, 'job_id': job_id, 'created_at': time.time()})
-            loop_metadata = {'loop_axes': LoopPlan(config).metadata(), 'field_info': LoopPlan(config).field_info()} if config.get('schedule') or config.get('loops') else {}
+            is_diagram = config.get('calculation_type') == 'predominance'
+            loop_metadata = {'loop_axes': LoopPlan(config).metadata(), 'field_info': LoopPlan(config).field_info()} if not is_diagram and (config.get('schedule') or config.get('loops')) else {}
+            if is_diagram:
+                from .simulation_diagram import metadata
+                loop_metadata['diagram'] = metadata(config, handle['records'])
             from .simulation_constraints import field_info
-            loop_metadata['field_info'] = {**loop_metadata.get('field_info', {}), **field_info(config)}
+            loop_metadata['field_info'] = {**loop_metadata.get('field_info', {}), **({} if is_diagram else field_info(config))}
             atomic_json(root/'metadata.json', {**loop_metadata, 'config': config, 'database': source, 'ion_size_audit': audit, 'process_balance': [], 'partial_results': True, 'execution': execution})
-            inner_count, outer_count = execution_shape(config)
+            inner_count, outer_count = (config['diagram']['x']['count'], config['diagram']['y']['count']) if is_diagram else execution_shape(config)
             atomic_json(root/'status.json', {'status': 'running', 'stage': 'preparing', 'message': '正在建立计算体系',
-                'completed': 0, 'total': LoopPlan(config).total if config.get('schedule') else inner_count * outer_count, 'started_at': time.time(), 'warnings': [], 'execution': execution})
+                'completed': 0, 'total': LoopPlan(config).total if not is_diagram and config.get('schedule') else inner_count * outer_count, 'started_at': time.time(), 'warnings': [], 'execution': execution})
             log = (root/'worker.log').open('w')
-            env = {**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[1])}
+            # Prevent an unrelated module in a notebook's working directory
+            # from shadowing the selected worker.
+            env = {**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[1]), 'PYTHONSAFEPATH': '1'}
             try:
                 process = subprocess.Popen([sys.executable, '-B', '-m', 'easyreaktoro_runtime.simulation_worker', str(root)], stdin=subprocess.PIPE, stdout=log, stderr=log, env=env)
             except Exception as exc:
@@ -225,7 +242,9 @@ class Jobs:
                         fcntl.flock(worker_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError:
                         require(False, 'SIMULATION_RUNNING', 'error.simulationInput', '此结果仍由另一计算进程写入；请在该进程结束后打开')
-        committed = sum(1 for _ in records(root))
+        point_index = PointIndex(root)
+        with point_index.read() as points:
+            committed = len(points.summary)
         incomplete = committed != report['completed'] or (report['status'] == 'completed' and committed != report['total'])
         if was_running or incomplete:
             message = '上次运行未完成' if was_running else '结果记录不完整'
@@ -233,7 +252,7 @@ class Jobs:
                           message=f'{message}，当前显示 {committed} 个完整保存的点；源文件未改动')
             report.setdefault('finished_at', (root/'status.json').stat().st_mtime)
         job = {'root': root, 'process': None, 'source': settings.get('database', {}), 'config': settings['config'],
-               'ion_size_audit': metadata.get('ion_size_audit', []), 'opened_report': report}
+               'ion_size_audit': metadata.get('ion_size_audit', []), 'opened_report': report, 'point_index': point_index}
         self.jobs[job_id] = job
         # CSV/HTML may be incomplete after a stop. Preview reads the committed
         # NDJSON directly; repairing derived files belongs to an exported copy.
@@ -281,27 +300,36 @@ class Jobs:
         return records(job['root'])
 
     @staticmethod
-    def result_metadata(job):
+    def indexed_points(job):
+        index = job.get('point_index')
+        if index is None or index.root != job['root']:
+            index = job['point_index'] = PointIndex(job['root'])
+        process = job.get('process')
+        return index.read(append_only=process is not None and process.poll() is None)
+
+    @staticmethod
+    def result_metadata(job, points=None):
+        if points is None:
+            with Jobs.indexed_points(job) as points:
+                return Jobs.result_metadata(job, points)
         metadata = json.loads((job['root']/'metadata.json').read_text())
-        last = None
-        for last in records(job['root']):
-            pass
-        metadata['process_balance'] = last.get('process_balance', []) if last else []
+        metadata['process_balance'] = copy.deepcopy(points.process_balance)
         if 'opened_report' in job:
             metadata['partial_results'] = job['opened_report']['status'] != 'completed'
         return metadata
 
     def result(self, job_id, run_index=None, species=None):
         job = self.job(job_id)
-        summary, rows = [], []
-        selected = set(species or [])
-        for record in self.records(job):
-            summary.append(record['summary'])
-            if run_index is not None and record['summary']['run_index'] == run_index:
-                rows = record['species']
-            elif run_index is None and selected:
-                rows.extend(x for x in record['species'] if x['species'] in selected)
-        return {'summary': summary, 'species': rows, 'metadata': self.result_metadata(job), 'status': self.status(job_id)}
+        status = self.status(job_id)
+        with self.indexed_points(job) as points:
+            rows = []
+            if run_index is not None:
+                rows = points.species(run_index)
+            elif species:
+                selected = set(species)
+                rows = [row for record in points.records() for row in record['species'] if row['species'] in selected]
+            return {'summary': copy.deepcopy(points.summary), 'species': rows,
+                    'metadata': self.result_metadata(job, points), 'status': status}
 
     def explorer(self, job_id, cycle=None, page=None):
         job = self.job(job_id)
@@ -311,40 +339,36 @@ class Jobs:
         # A running simulation may finish more rounds after the user has already
         # selected one. Every response carries the completed rounds so the picker
         # can grow without resetting the user's current selection.
-        cycle_counts = {}
-        for record in self.records(job):
-            key = record['summary']['pass']
-            cycle_counts[key] = cycle_counts.get(key, 0) + 1
-        cycles = sorted(cycle_counts)
-        completed = sum(cycle_counts.values())
-        size = completed * len(job['config']['species'])
-        if cycle is None and size > PREVIEW_SPECIES_ROWS:
-            return {'choose_cycle': True, 'cycles': cycles, 'row_count': size}
-        point_count = completed if cycle is None else cycle_counts.get(cycle, 0)
-        per_page = max(1, PREVIEW_SPECIES_ROWS // len(job['config']['species']))
-        pages = max(1, (point_count + per_page - 1) // per_page)
-        if page is None and pages > 1:
-            return {'choose_page': True, 'cycles': cycles, 'page_count': pages, 'points_per_page': per_page, 'cycle_points': point_count}
-        page = 1 if page is None else page
-        require(type(page) is int and 1 <= page <= pages, 'SIMULATION_INPUT', 'error.simulationInput', '预览分段无效')
-        start = (page - 1) * per_page
-        payload = explorer_payload(job['root'], cycle, start, start + per_page)
-        return {'encoding': 'gzip-base64', 'cycles': cycles, 'data': packed_payload(payload), 'point_count': len(payload['summary']['rows']), 'status': status,
-                'page_count': pages, 'points_per_page': per_page, 'cycle_points': point_count}
+        with self.indexed_points(job) as points:
+            cycle_counts = points.cycle_counts
+            cycles = sorted(cycle_counts)
+            completed = sum(cycle_counts.values())
+            if job['config'].get('calculation_type') == 'predominance': cycle, page = None, 1
+            size = completed * len(job['config']['species'])
+            if cycle is None and size > PREVIEW_SPECIES_ROWS:
+                return {'choose_cycle': True, 'cycles': cycles, 'row_count': size}
+            point_count = completed if cycle is None else cycle_counts.get(cycle, 0)
+            per_page = max(1, PREVIEW_SPECIES_ROWS // len(job['config']['species']))
+            pages = max(1, (point_count + per_page - 1) // per_page)
+            if page is None and pages > 1:
+                return {'choose_page': True, 'cycles': cycles, 'page_count': pages, 'points_per_page': per_page, 'cycle_points': point_count}
+            page = 1 if page is None else page
+            require(type(page) is int and 1 <= page <= pages, 'SIMULATION_INPUT', 'error.simulationInput', '预览分段无效')
+            start = (page - 1) * per_page
+            payload = explorer_payload(job['root'], cycle, start, start + per_page,
+                                       point_records=points.records(cycle, start, start + per_page))
+            return {'encoding': 'gzip-base64', 'diagram': bool(payload['metadata'].get('diagram')), 'cycles': cycles, 'data': packed_payload(payload), 'point_count': len(payload['summary']['rows']), 'status': status,
+                    'page_count': pages, 'points_per_page': per_page, 'cycle_points': point_count}
 
     def locate_point(self, job_id, run_index):
         """Find a stable result ID in committed records, never infer it from a grid."""
         require(type(run_index) is int and run_index >= 0, 'SIMULATION_INPUT', 'error.simulationInput', 'Invalid result point ID.')
         job = self.job(job_id)
         per_page = max(1, PREVIEW_SPECIES_ROWS // len(job['config']['species']))
-        counts = {}
-        for record in self.records(job):
-            row = record['summary']
-            cycle = row['pass']
-            offset = counts.get(cycle, 0)
-            if row['run_index'] == run_index:
-                return {'cycle': cycle, 'page': offset // per_page + 1, 'run_index': run_index}
-            counts[cycle] = offset + 1
+        with self.indexed_points(job) as points:
+            location = points.locate(run_index, per_page)
+            if location is not None:
+                return location
         require(False, 'SIMULATION_INPUT', 'error.simulationInput', 'The bookmarked point is not present in the saved results.')
 
     def export(self, job_id, directory):
@@ -388,13 +412,61 @@ class Jobs:
         if action == 'cancel': return self.cancel(args['job_id'])
         if action == 'export': return self.export(args['job_id'], args['directory'])
         if action == 'result_destination': return result_destination(args['directory'], args['name'])
-        if action == 'load_settings': return load_settings(args['path'], args.get('size', 'full'))
+        if action == 'export_element':
+            from .elements import write_element_csv
+            job = self.job(args['job_id'])
+            path = Path(args['path']).expanduser()
+            require(path.suffix.lower() == '.csv' and not path.is_symlink(),
+                    'SIMULATION_FILE', 'error.simulationInput', '请选择 CSV 文件。')
+            # Keep partial exports and cancelled writes out of the destination.
+            temp = path.with_name('.'+uuid.uuid4().hex+'.tmp')
+            try:
+                with self.indexed_points(job) as points, temp.open('x', encoding='utf-8-sig', newline='') as stream:
+                    count = write_element_csv(stream, points.records(), self.result_metadata(job, points),
+                                              args.get('element'), args['job_id'])
+                os.replace(temp, path)
+            finally:
+                temp.unlink(missing_ok=True)
+            return {'success': True, 'output_path': str(path.resolve()), 'count': count}
+        if action == 'read_measurement_sheet':
+            from .measurements import read_sheet
+            return read_sheet(args.get("data"))
+        if action == 'overlay_runs':
+            from .run_comparison import overlay_runs
+            return overlay_runs(args.get('paths'), **{k: args[k] for k in
+                ('metric', 'species', 'element', 'cycle', 'x_quantity') if k in args})
+        if action == 'compare_runs':
+            from .run_comparison import compare_runs
+            return compare_runs(args.get('paths'), **{k:args[k] for k in
+                ('metric','species','element','cycle','parameter') if k in args})
+        if action in ('compare_observations', 'run_information', 'element_profile'):
+            from .analysis import result_comparison, run_information
+            job = self.job(args['job_id'])
+            status = self.status(args['job_id'])
+            with self.indexed_points(job) as points:
+                metadata = self.result_metadata(job, points)
+                if action == 'element_profile':
+                    from .analysis import element_profile
+                    return element_profile(points, metadata, args.get('element'), cycle=args.get('cycle',1),
+                                           offset=args.get('offset',0), limit=args.get('limit',201))
+                if action == 'run_information':
+                    return run_information(points, status, metadata)
+                return result_comparison(points, args.get('metric'), args.get('rows'),
+                                         by=args.get('by','conditions'), species=args.get('species'),
+                                         element=args.get('element'), metadata=metadata)
+        if action == 'load_settings':
+            settings = load_settings(args['path'], args.get('size', 'full'))
+            if args.get('handle_id') and settings.get('database'):
+                current = service.handle(args['handle_id'])
+                actual = bind(database_source(current), current['records'], settings['config'])
+                settings['database_changes'] = differences(settings['database'], actual)
+            return settings
         if action == 'read_result_files':
             from .simulation_result_import import read_result_files
             return read_result_files(args.get('paths'))
         if action == 'save_artifact':
             path = Path(args['path']).expanduser()
-            require(path.suffix.lower() in {'.html', '.svg', '.png', '.csv', '.json'} and not path.is_symlink(), 'SIMULATION_FILE', 'error.simulationInput', '请选择 HTML、SVG、PNG、CSV 或 JSON 文件')
+            require(path.suffix.lower() in {'.html', '.svg', '.png', '.pdf', '.csv', '.json'} and not path.is_symlink(), 'SIMULATION_FILE', 'error.simulationInput', '请选择 HTML、SVG、PNG、PDF、CSV 或 JSON 文件')
             encoded = args.get('data', '')
             require(isinstance(encoded, str) and len(encoded) <= 150000000, 'SIMULATION_FILE', 'error.simulationInput', '导出文件过大')
             data = base64.b64decode(encoded, validate=True)
@@ -405,11 +477,23 @@ class Jobs:
             finally: temp.unlink(missing_ok=True)
             return {'success': True, 'output_path': str(path.resolve())}
         handle = service.handle(args.get('handle_id', ''))
+        if action == 'record_usage':
+            from .impact import usage
+            return usage(handle, args.get("name"), args.get("paths"))
+        if action == 'property_curve':
+            from .analysis import curve
+            return curve(service, handle, args)
         if action == 'catalog': return {**catalog(handle['records']), 'source': database_source(handle)}
         if action == 'validate':
             from .simulation_program import prepare_program
             config, _, _ = prepare_program(args['config'], args.get('code_editor'))
             config, audit = normalize_config(config, handle['records'], database_source(handle))
+            if config.get('calculation_type') == 'predominance':
+                from .simulation import Simulation
+                # Construct and rank-check all independent controls before any
+                # result directory is created. No equilibria are solved here.
+                Simulation({'config': config, 'records': handle['records'], 'source': database_source(handle)})
+                return {'config': config, 'ion_size_audit': audit, 'total': config['diagram']['x']['count'] * config['diagram']['y']['count']}
             inner_count, outer_count = execution_shape(config)
             return {'config': config, 'ion_size_audit': audit, 'total': LoopPlan(config).total if config.get('schedule') else inner_count*outer_count}
         if action == 'start':
@@ -419,7 +503,10 @@ class Jobs:
             path = Path(args['path']).expanduser()
             require(path.name.lower().endswith('.ersim.json') and not path.is_symlink(), 'SIMULATION_FILE', 'error.simulationInput', '设置文件须以 .ersim.json 结尾，且不能是符号链接')
             require(isinstance(args.get('config'), dict), 'SIMULATION_INPUT', 'error.simulationInput', '设置内容无效')
-            payload = {'format': 'easyreaktoro-simulation', 'schema_version': 2, 'config': args['config'], 'database': database_source(handle)}
+            from .analysis import project_info
+            project_info(args['config'].get('project'))
+            payload = {'format': 'easyreaktoro-simulation', 'schema_version': 2, 'config': args['config'], 'database': bind(database_source(handle), handle['records'], args['config'])}
+            payload['database'].pop('path', None)
             if args.get('code_editor') is not None:
                 from .simulation_code import validate_editor
                 payload['code_editor'] = validate_editor(args['code_editor'])

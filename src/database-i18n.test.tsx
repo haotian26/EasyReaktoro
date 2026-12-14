@@ -20,6 +20,9 @@ const definition={id:'extended-maier-kelley',label:'Extended Maier–Kelley',des
 let handler:(command:string,args:any)=>any;
 beforeEach(()=>{
  setLanguage('zh-CN');vi.clearAllMocks();
+ // Node can expose a process-level stub without the Web Storage API.
+ const data=new Map<string,string>();
+ vi.stubGlobal('localStorage',{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)});
  registerMessages({'测试模型说明':'Standard-state properties from the selected model.','测试自由能':'Reference Gibbs energy','测试参数说明':'Use the stated reference conditions.','测试后台错误':'The database could not be read.'});
  handler=(command,args)=>{
   switch(command){
@@ -39,7 +42,7 @@ beforeEach(()=>{
  };
  mocks.invoke.mockImplementation((command,args)=>Promise.resolve().then(()=>handler(command,args)));
 });
-afterEach(()=>{cleanup();vi.useRealTimers();setLanguage('zh-CN');});
+afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.useRealTimers();setLanguage('zh-CN');});
 
 it('normalizes and restores the chosen language',()=>{
  expect(normalizePreferences({language:'en'}).language).toBe('en');
@@ -50,14 +53,14 @@ it('normalizes and restores the chosen language',()=>{
 it('starts in saved English while preserving the database filename',async()=>{
  const original=handler;handler=(command,args)=>command==='settings_load'?{...original(command,args),language:'en'}:original(command,args);
  render(<App/>);
- await screen.findByText('From thermodynamic data to reactions and results');
- expect(screen.getByText('Database and species management')).toBeTruthy();
+ await screen.findByRole('button',{name:'New simulation'});
+ expect(screen.getByText('Manage databases and species')).toBeTruthy();
  expect(screen.getByRole('button',{name:/热液实验 \/test\/热液实验.rtdb/})).toBeTruthy();
  expect(document.documentElement.lang).toBe('en');
 });
 it('keeps the English layout language while changing theme and density',async()=>{
  const original=handler;handler=(command,args)=>command==='settings_load'?{...original(command,args),language:'en'}:original(command,args);
- render(<App/>);await screen.findByText('From thermodynamic data to reactions and results');
+ render(<App/>);await screen.findByRole('button',{name:'New simulation'});
  fireEvent.click(screen.getByRole('button',{name:'Settings'}));
  fireEvent.change(screen.getByRole('combobox',{name:'Appearance'}),{target:{value:'dark'}});
  expect(document.documentElement.lang).toBe('en');
@@ -137,7 +140,10 @@ it('provides English import and export guidance while retaining scientific ident
  setLanguage('en');const {unmount}=render(<ImportDialog summary={summary as any} onClose={vi.fn()} onDone={vi.fn()}/>);
  expect(screen.getByRole('dialog').textContent).toContain('Source files are not modified');expect(screen.getByRole('dialog').textContent).not.toMatch(/[\u3400-\u9fff]/);unmount();
  render(<ExportDialog summary={summary as any} onClose={vi.fn()} onDone={vi.fn()}/>);
+ expect(screen.getByRole('dialog').textContent).toContain('Share a database copy (RTDB)');
+ expect(screen.getByRole('dialog').textContent).not.toMatch(/[\u3400-\u9fff]/);
  expect(screen.getByRole('dialog').textContent).toContain('Temperature–pressure interpolation data (YAML)');
+ fireEvent.change(screen.getByLabelText('Export format'),{target:{value:'interpolation'}});
  expect(screen.getByLabelText('Minimum temperature (°C)')).toBeTruthy();expect(screen.getByLabelText('Maximum pressure (bar)')).toBeTruthy();
  expect(screen.getByRole('dialog').textContent).not.toMatch(/[\u3400-\u9fff]/);
 });
@@ -148,7 +154,7 @@ it('translates registry labels without rounding or converting the model paramete
 
 it('keeps English save failures visible until dismissed, independently of message wording',async()=>{
  const original=handler;handler=(command,args)=>command==='settings_load'?{...original(command,args),language:'en'}:command==='settings_save'?Promise.reject(new Error('No space left on device')):original(command,args);
- render(<App/>);await screen.findByText('From thermodynamic data to reactions and results');
+ render(<App/>);await screen.findByRole('button',{name:'New simulation'});
  fireEvent.click(screen.getByRole('button',{name:'Settings'}));
  vi.useFakeTimers();
  await act(async()=>{fireEvent.change(screen.getByRole('combobox',{name:'Appearance'}),{target:{value:'dark'}});await Promise.resolve();await Promise.resolve();});
@@ -164,4 +170,30 @@ it('still dismisses ordinary successful saves automatically',async()=>{
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'保存'}));await Promise.resolve();await Promise.resolve();});
  expect(screen.queryByRole('alert')).toBeNull();expect(screen.getByText('数据库已保存')).toBeTruthy();
  act(()=>vi.advanceTimersByTime(7000));expect(screen.queryByText('数据库已保存')).toBeNull();
+});
+
+it('edits a converted MRB fit in English with explicit units and preserves the original reaction',async()=>{
+  setLanguage('en');
+  const existing={id:'m',name:'HF(aq)',formula:'HF',composition:{H:1,F:1},charge:0,state:'Aqueous',
+    model:{type:'converted-standard-state',kind:'mrb',native_type:'Modified Ryzhenko–Bryzgalin',parameters:{pK0:3,Azz:1,Bzz:2,Code:'internal'}},
+    reaction:{reactants:{'H+1(aq)':1,'F-1(aq)':1}},dependencies:['F-1(aq)','H+1(aq)'],
+    editable_parameters:['pK0','Azz','Bzz'].map((name,i)=>({name,value:[3,1,2][i]})),provenance:{source:'Study',water_count:1}};
+  const onSaved=vi.fn();
+  handler=(cmd)=>cmd==='model_definitions'?{items:[{id:'converted-standard-state',label:'转换标准态模型',creatable:false,states:[],parameters:[]}]}:
+    cmd==='model_fit_mrb'?{parameters:{pK0:3.1,Azz:.8,Bzz:0},rmse:.01,r_squared:.97}:{items:[]};
+  render(<SpeciesEditor handleId='local' existing={existing} onClose={()=>{}} onSaved={onSaved}/>);
+  const form=await screen.findByRole('dialog');
+  expect(form.textContent).not.toMatch(/[\u3400-\u9fff]/);
+  expect(form.textContent).not.toContain('internal');
+  fireEvent.change(screen.getByLabelText('Data source (optional)'),{target:{value:''}});
+  fireEvent.click(screen.getByRole('button',{name:/Fit equilibrium constants/}));
+  fireEvent.change(screen.getByLabelText('Input quantity'),{target:{value:'lnK'}});
+  for(const row of form.querySelectorAll('.mrb-data-row'))fireEvent.change(row.querySelectorAll('input')[2],{target:{value:'-5'}});
+  fireEvent.click(screen.getByRole('button',{name:'Fit MRB parameters'}));
+  await screen.findByText('Fitted parameters applied to this form');
+  fireEvent.click(screen.getByRole('button',{name:'Save species'}));
+  await waitFor(()=>expect(onSaved).toHaveBeenCalled());
+  expect(onSaved.mock.calls[0][0]).toMatchObject({model:existing.model, reaction:existing.reaction,
+    provenance:{source:'',water_count:1}, parameter_edits:{pK0:3.1,Azz:.8,Bzz:0},
+    mrb_calibration:{value_kind:'lnK',units:{temperature:'°C',pressure:'bar'}}});
 });

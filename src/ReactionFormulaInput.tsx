@@ -46,12 +46,35 @@ export function formulaHelp({kind,stage}:FormulaContext):string[]{
   if(kind==='amount')lines.push(t('新 Composition：份数；反应结果：取用比例，0.5 = 50%。','Fresh composition: number of portions. Reaction output: fraction taken, 0.5 = 50%.'));
  }
  if(later)lines.push(kind==='temperature'||kind==='pressure'?t('Tr、Pr：上一轮同位置的温度、压力。','Tr, Pr: temperature and pressure at the same position in the previous round.'):t('Tr、Pr、Xr：上一轮同位置的温度、压力、同一参数值。','Tr, Pr, Xr: temperature, pressure and the same parameter’s value at the same position in the previous round.'));
- lines.push(t('i：步骤编号；N：轮次编号，均从 0 开始。','i: step index; N: round index. Both start at 0.'));
+ if(!first)lines.push(t('i：步骤编号；N：轮次编号，均从 0 开始。','i: step index; N: round index. Both start at 0.'));
  if(!stage)lines.push(t('此公式也作用于首点；引用 X 或 Xr 时，应另设初始值及适用范围。','This rule also applies to the first point. References to X or Xr need separate initial values and a valid scope.'));
  return lines;
 }
+function availableSymbols({kind,stage}:FormulaContext){
+ if(kind==='completion')return ['N'];
+ if(kind==='stop')return ['i','T','P',...(stage==='later_following'?['N']:[])];
+ const later=stage?.startsWith('later'),following=stage?.endsWith('following');
+ const symbols:string[]=[];
+ if(kind==='pressure')symbols.push('Psat(T)');
+ if(kind!=='temperature'||following||later)symbols.push('T');
+ if((kind!=='pressure'&&kind!=='temperature')||following||later)symbols.push('P');
+ const amount=kind==='amount'||kind==='value';
+ if(amount&&(following||later))symbols.push('X');
+ if(later)symbols.push('Tr','Pr',...(amount?['Xr']:[]));
+ if(following||!stage)symbols.push('i');
+ if(later||!stage)symbols.push('N');
+ return symbols;
+}
+function insertSymbol(input:HTMLInputElement,symbol:string){
+ const start=input.selectionStart??0,end=input.selectionEnd??start;
+ const replaceNumber=start===end&&input.value.trim()!==''&&Number.isFinite(Number(input.value));
+ input.focus({preventScroll:true});
+ input.setRangeText(symbol,replaceNumber?0:start,replaceNumber?input.value.length:end,'end');
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+}
 type Props=InputHTMLAttributes<HTMLInputElement>&{reference:FormulaReference;help:FormulaContext};
 export function ReactionFormulaInput({reference,help,className='',onFocus,onBlur,onKeyDown,...props}:Props){
+ const symbols=availableSymbols(help);
  const language=useLanguage(),[helpOpen,setHelpOpen]=useState(false),[above,setAbove]=useState(false);
  const field=useRef<HTMLSpanElement>(null),bubble=useRef<HTMLSpanElement>(null),diagnostic=useContext(FormulaDiagnosticContext),id=useId(),invalid=matchesFormulaInput(reference,diagnostic?.location);
  useLayoutEffect(()=>{
@@ -72,9 +95,21 @@ export function ReactionFormulaInput({reference,help,className='',onFocus,onBlur
  },[helpOpen,diagnostic?.message,language]);
  return <span ref={field} className="wave-formula-field" data-help-open={helpOpen||undefined} data-help-above={above||undefined}>
   <input {...props} onFocus={e=>{setHelpOpen(true);onFocus?.(e);}} onBlur={e=>{setHelpOpen(false);onBlur?.(e);}} onKeyDown={e=>{if(e.key==='Escape')setHelpOpen(false);onKeyDown?.(e);}} className={`wave-formula ${className}`} spellCheck={false} data-formula-reference={JSON.stringify(reference)} aria-invalid={invalid||undefined} aria-describedby={[props['aria-describedby'],`${id}-help`].filter(Boolean).join(' ')} aria-errormessage={invalid?`${id}-error`:undefined}/>
-  <span ref={bubble} className="wave-formula-help" id={`${id}-help`} role="tooltip">
+  <span ref={bubble} className="wave-formula-help">
+   <span className="wave-formula-info" id={`${id}-help`} role="tooltip">
    {invalid&&<span id={`${id}-error`} className="wave-formula-error">{diagnostic?.message}</span>}
    {formulaHelp(help).map((line,i)=><span key={i}>{line}</span>)}
+   </span>
+   {helpOpen&&symbols.length>0&&<span className="wave-symbols">
+    {symbols.map(symbol=><button key={symbol} type="button" tabIndex={-1}
+     aria-label={t(`插入 ${symbol}`,`Insert ${symbol}`)}
+     onMouseDown={event=>event.preventDefault()}
+     onClick={event=>{
+      event.preventDefault();
+      const input=field.current?.querySelector('input');
+      if(input&&!input.disabled&&!input.readOnly)insertSymbol(input,symbol);
+     }}>{symbol}</button>)}
+   </span>}
   </span>
  </span>;
 }

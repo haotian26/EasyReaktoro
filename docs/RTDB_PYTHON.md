@@ -2,9 +2,29 @@
 
 `.rtdb` 是 EasyReaktoro 的 SQLite 数据容器。它保存物种及计算所需的结构化数据，不保存或执行 Python 脚本。读取器将参数交给已安装的通用方程和外部 Reaktoro，返回普通 `reaktoro.Database`。
 
-## 环境与加载
+## 独立安装
 
-使用装有 Reaktoro 的 Python/kernel。本版审核基线是 Python 3.12 + Reaktoro 2.13.0；数据库声明了审核版本时，版本不匹配会明确拒绝计算，不静默替换。源码目录中的 `bridge`，或者本地 app 内 `Contents/Resources/bridge`，均可作为模块路径。
+下载 [RTDB 读取器 0.7.3](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/easyreaktoro_rtdb-0.7.3-py3-none-any.whl)。打开下载目录，在已安装 Reaktoro 的 Python 环境中执行以下命令。
+
+```bash
+python -m pip install --no-index --no-deps easyreaktoro_rtdb-0.7.3-py3-none-any.whl
+```
+
+如果使用 Jupyter，请确认内核使用同一个 Python，安装后重启内核。独立读取器无需桌面应用或模拟 API。将下例中的 `study.rtdb` 换成实际文件路径。
+
+```python
+from rtdb import load_database, ion_size_parameters, activity_parameters, resolve_ion_size_parameter
+
+rtdb_path = "study.rtdb"
+db = load_database(rtdb_path)
+print(len(db.species()))
+```
+
+使用独立包时，下文示例从 `rtdb` 导入同名函数，并跳过 sys.path 设置。需要直接建立模拟或重开结果时，见 [Python API](PYTHON_API.md)。
+
+## 从应用或源码加载
+
+使用装有 Reaktoro 的 Python 环境或 Jupyter 内核。参考环境为 Python 3.12 和 Reaktoro 2.13.0。若数据库指定了 Reaktoro 版本，版本不匹配时读取器会拒绝计算。源码目录中的 `bridge`，或者本地 app 内 `Contents/Resources/bridge`，均可作为模块路径。
 
 ```python
 import sys

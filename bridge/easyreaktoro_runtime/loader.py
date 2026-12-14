@@ -13,13 +13,13 @@ from .errors import require
 def build_database(records: list[dict], *, runtime_version: str | None = None, enforce_declared_ranges: bool = True) -> Any:
     import reaktoro as r
     from . import models
-    from .service import Service, _yaml_species, _order_native_records
+    from .record_checks import record_issues, _yaml_species, _order_native_records
     if runtime_version:
         require(r.__version__ == runtime_version, "NATIVE_RUNTIME_CHANGED", "error.nativeRuntimeChanged", f"数据库审核环境为 Reaktoro {runtime_version}，当前为 {r.__version__}；请先完成兼容审核")
     active = copy.deepcopy([x for x in records if not x.get("disabled")])
     index = {x["name"]: x for x in active}
     require(len(index) == len(active), "DUPLICATE_NAME", "error.duplicateName", "RTDB 中有重复物种名称")
-    errors = [x for x in Service.record_issues(active) if x["severity"] == "error"]
+    errors = [x for x in record_issues(active) if x["severity"] == "error"]
     require(not errors, "DATABASE_INVALID", "error.databaseInvalid", "; ".join(x["message"] for x in errors))
     for record in active:
         required = record.get("model", {}).get("runtime_version") or record.get("provenance", {}).get("runtime_version")

@@ -1,0 +1,64 @@
+/* Use the surface colour for text on the theme-specific accent. */
+button.primary {color:var(--surface)}
+:root[data-theme=light] .app-shell {--muted:#606c80}
+@media(prefers-color-scheme:light) {
+  :root[data-theme=system] .app-shell {--muted:#606c80}
+}
+.app-shell .app-commandbar .page-context {
+  font-size:13px;
+  line-height:1.4;
+  padding-inline-end:8px;
+}
+.app-commandbar .theme-quick .lucide-sun {display:none}
+:root[data-theme=dark] .theme-quick .lucide-sun {display:block}
+:root[data-theme=dark] .theme-quick .lucide-moon {display:none}
+@media(prefers-color-scheme:dark) {
+  :root[data-theme=system] .theme-quick .lucide-sun {display:block}
+  :root[data-theme=system] .theme-quick .lucide-moon {display:none}
+}
+.app-commandbar .database-commandbar .breadcrumb span {color:var(--muted)}
+.app-commandbar .database-commandbar .action-menu {
+  min-width:260px;
+  max-height:calc(100vh - 60px);
+  overflow:auto;
+}
+.app-commandbar .database-commandbar .action-menu button {justify-content:flex-start}
+.library-page .library-navigation > .button-row {margin:0 0 0 auto}
+.library-page .database-filename {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.library-page .database-row-name em {white-space:nowrap}
+.workspace-page .inspector-title .tag-row {flex-wrap:wrap;margin-top:3px}
+.workspace-page .inspector-title .tag-row span {overflow-wrap:anywhere;font-size:12px}
+.workspace-page .inspector-title .secondary {font-size:12px;padding:6px 10px;white-space:nowrap}
+.workspace-page .inspector-title .chemical-formula {overflow-wrap:anywhere}
+.workspace-page .inspector-tabs button:focus-visible {outline-offset:-2px}
+
+/* Keep labels and controls close even in wide windows. */
+.scroll-page.settings-page {max-width:1050px}
+.settings-page .settings-layout {grid-template-columns:180px minmax(0,1fr)}
+.settings-page .settings-layout > nav button {line-height:1.45}
+.settings-page .settings-layout > nav button:not(.active):hover {background:var(--surface)}
+.settings-page .settings-card {min-width:0;padding-block:20px 12px}
+.settings-page .setting-row {border-bottom:0}
+.settings-page .setting-row h3:only-child {margin:0}
+.settings-page .setting-control > select {width:176px}
+.settings-page .setting-control input[type=checkbox] {margin:0}
+.settings-page .setting-control:has(input[type=checkbox]) {width:176px}
+.settings-page .settings-default-db {max-width:100%;width:328px}
+.settings-page .settings-default-db .button-row {margin:0;gap:6px;justify-content:flex-end}
+.settings-page .setting-control select {
+  appearance:none;
+  overflow:hidden;
+  height:34px;
+  padding-inline-end:28px;
+  font-size:13px;
+  text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%237987a0' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 9px center;
+  background-size:12px;
+}
+.settings-page .setting-value {width:176px;line-height:1.75}

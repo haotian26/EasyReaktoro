@@ -201,7 +201,79 @@ it('locates the specific source position rather than the source-type selector',(
  fireEvent.click(screen.getAllByRole('button',{name:'定位到输入'})[0]);expect(document.activeElement).toBe(screen.getByLabelText('first_following 物料 1 来源位置'));
 });
 it('uses singular English counts for one step, round and equilibrium',()=>{
- setLanguage('en');const c=base();c.schedule!.positions=1;c.schedule!.rounds=1;render(<Editor initial={c}/>);
+ setLanguage('en');const c=base();c.schedule!.positions=1;c.schedule!.rounds=1;c.schedule!.stop={first:'T > 0',rounds:'N < 1'};render(<Editor initial={c}/>);
  expect(screen.getByText('1 step')).toBeTruthy();expect(screen.getByText('1 round · 1 equilibrium')).toBeTruthy();
  expect(document.body.textContent).not.toMatch(/\b1 (steps|rounds|equilibria)\b/);
+});
+it('starts with one point, adds an independent second round, then enables a path only where requested',()=>{
+ setLanguage('en');
+ const initial=base();initial.schedule=defaultSchedule();
+ render(<Editor initial={initial}/>);
+ expect(screen.getByText('Single equilibrium')).toBeTruthy();
+ expect(screen.queryByLabelText('first_following Temperature')).toBeNull();
+ expect(screen.queryByLabelText('Simulation completion condition')).toBeNull();
+ expect(screen.queryByLabelText('first_start Copy inputs')).toBeNull();
+ expect(screen.queryByRole('tablist')).toBeNull();
+ expect(screen.queryByRole('button',{name:'Adjust this point'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Add round'}));
+ expect(compileSchedule(latest).lengths).toEqual([1,1]);
+ expect(document.activeElement).toBe(screen.getByLabelText('later_start'));
+ expect(document.querySelector('[data-help-open]')).toBeNull();
+ expect(screen.getByLabelText('later_start Temperature')).toBeTruthy();
+ expect(screen.queryByLabelText('later_following Temperature')).toBeNull();
+ fireEvent.click(within(screen.getByLabelText('Subsequent rounds')).getByRole('button',{name:'Add step'}));
+ expect(compileSchedule(latest).lengths).toEqual([1,2]);
+ expect(screen.queryByLabelText('first_following Temperature')).toBeNull();
+ expect(latest.schedule?.stop).toEqual({rounds:'N = 1',later:'i = 1'});
+ expect(document.body.textContent).not.toMatch(/[\u3400-\u9fff]/);
+});
+it('keeps unfinished rules and inactive stages through editing, collapse and restoration',()=>{
+ const initial=base();initial.schedule!.stop={first:'i=0',later:'i=5',rounds:'N=0'};
+ render(<Editor initial={initial}/>);
+ fireEvent.click(screen.getByRole('button',{name:'增加一轮'}));
+ expect(compileSchedule(latest).lengths).toEqual([1,6]);
+ fireEvent.change(screen.getByLabelText('later_following 温度'),{target:{value:'T-5'}});
+ const completion=screen.getByLabelText('模拟结束条件');
+ completion.focus();
+ for(const value of ['','N','N=','N=0','N=02','N=0']){
+  fireEvent.change(completion,{target:{value}});
+  expect(screen.getByLabelText('模拟结束条件')).toBe(completion);
+  expect(document.activeElement).toBe(completion);
+ }
+ fireEvent.blur(completion);
+ expect(screen.queryByLabelText('later_start 温度')).toBeNull();
+ expect(compileSchedule(latest).lengths).toEqual([1]);
+ fireEvent.click(screen.getByRole('button',{name:'增加一轮'}));
+ expect(compileSchedule(latest).point(5,1).temperature_c).toBe(225);
+});
+it('inserts only valid symbols into the current selection and updates the live calculation',()=>{
+ const initial=base();initial.schedule=defaultSchedule();
+ render(<Editor initial={initial}/>);
+ const pressure=screen.getByLabelText('first_start 压力') as HTMLInputElement;
+ fireEvent.focus(pressure);
+ expect(screen.queryByRole('button',{name:'插入 P'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'插入 Psat(T)'}));
+ expect(pressure.value).toBe('Psat(T)');
+ expect(compileSchedule(latest).point(0,0).pressure_mode).toBe('water_saturation');
+ fireEvent.change(pressure,{target:{value:'2*200'}});
+ pressure.setSelectionRange(2,5);
+ fireEvent.click(screen.getByRole('button',{name:'插入 T'}));
+ expect(pressure.value).toBe('2*T');
+ expect(compileSchedule(latest).point(0,0).pressure_bar).toBe(500);
+});
+it('reverses newly added steps and rounds without discarding edited stage conditions or replacing custom stop rules',()=>{
+ const initial=base();initial.schedule=defaultSchedule();render(<Editor initial={initial}/>);
+ const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}));
+ click('添加一步');fireEvent.change(screen.getByLabelText('first_following 温度'),{target:{value:'T-40'}});
+ click('增加一轮');fireEvent.change(screen.getByLabelText('later_start 压力'),{target:{value:'800'}});
+ expect(compileSchedule(latest).lengths).toEqual([2,1]);
+ click('仅首轮');click('仅第一步');
+ expect(compileSchedule(latest).lengths).toEqual([1]);
+ click('添加一步');click('增加一轮');
+ const plan=compileSchedule(latest);
+ expect(plan.point(1,0).temperature_c).toBe(210);
+ expect(plan.point(0,1).pressure_bar).toBe(800);
+ fireEvent.change(screen.getByLabelText('first 结束条件'),{target:{value:'T < 150'}});
+ expect(screen.queryByRole('button',{name:'仅第一步'})).toBeNull();
+ expect(compileSchedule(latest).lengths).toEqual([4,1]);
 });

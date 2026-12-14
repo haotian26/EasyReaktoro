@@ -27,6 +27,8 @@ impl Bridge {
         let mut child = Command::new(python)
             .arg("-B")
             .arg(script)
+            .arg("--desktop-version")
+            .arg(env!("CARGO_PKG_VERSION"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -269,6 +271,7 @@ fn find_script(app: &tauri::AppHandle) -> Result<PathBuf, String> {
             .resource_dir()
             .ok()
             .map(|p| p.join("bridge/reaktoro_bridge.py")),
+        #[cfg(debug_assertions)]
         Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../bridge/reaktoro_bridge.py")),
     ];
     candidates
@@ -722,8 +725,18 @@ async fn species_page(
     charge: Option<f64>,
     model_filter: String,
     elements: Vec<String>,
+    focus_id: Option<String>,
+    include_ids: Option<Vec<String>>,
 ) -> Result<Value, String> {
-    dispatch(app, state, "database.species_page", json!({"handle_id":handle_id,"offset":offset,"limit":limit,"query":query,"state":state_filter,"charge":charge,"model":model_filter,"elements":elements})).await
+    dispatch(app, state, "database.species_page", json!({"include_ids":include_ids,"focus_id":focus_id,"handle_id":handle_id,"offset":offset,"limit":limit,"query":query,"state":state_filter,"charge":charge,"model":model_filter,"elements":elements})).await
+}
+#[tauri::command]
+async fn species_index(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    handle_id: String,
+) -> Result<Value, String> {
+    dispatch(app, state, "database.species_index", json!({"handle_id":handle_id})).await
 }
 #[tauri::command]
 async fn species_options(
@@ -886,6 +899,16 @@ async fn rtdb_save_as(
     .await
 }
 #[tauri::command]
+async fn rtdb_maintain(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    handle_id: String,
+    payload: Value,
+) -> Result<Value, String> {
+    let root = app.path().app_data_dir().map_err(|e| e.to_string())?.join("DatabaseBackups");
+    dispatch(app, state, "rtdb.maintain", json!({"handle_id":handle_id,"payload":payload,"backups_root":root})).await
+}
+#[tauri::command]
 async fn rtdb_versions(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -959,6 +982,21 @@ async fn validate_database(
         json!({"handle_id":handle_id}),
     )
     .await
+}
+#[tauri::command]
+async fn export_portable(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    handle_id: String,
+    names: Option<Vec<String>>,
+    include_calibration: bool,
+    path: Option<String>,
+    token: Option<String>,
+) -> Result<Value, String> {
+    dispatch(app, state, "export.portable", json!({
+        "handle_id":handle_id, "names":names, "path":path, "token":token,
+        "include_calibration":include_calibration
+    })).await
 }
 #[tauri::command]
 async fn export_native_yaml(
@@ -1045,6 +1083,7 @@ pub fn run() {
             database_close,
             database_summary,
             species_page,
+            species_index,
             species_options,
             model_definitions,
             model_fit_mrb,
@@ -1059,11 +1098,13 @@ pub fn run() {
             rtdb_save,
             rtdb_save_as,
             rtdb_versions,
+            rtdb_maintain,
             compose_preview,
             compose_commit,
             import_preview,
             import_commit,
             validate_database,
+            export_portable,
             export_native_yaml,
             export_interpolation
         ])

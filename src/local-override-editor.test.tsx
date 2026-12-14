@@ -27,6 +27,7 @@ it('edits a retained point at its original location, keeps it through save/load,
  fireEvent.change(field('温度 保留条件数值或公式'),{target:{value:'165'}});expect(compileSchedule(h.current()).counts).toEqual({inner:3,outer:1,total:3});
  expect(h.current().schedule!.overrides.find(o=>o.id==='retained')).toMatchObject({positions:{start:4,end:4},rounds:{start:3,end:3},parameters:[{id:'saved-t',value:{mode:'expression',expression:'165'}},{id:'saved-p',value:{mode:'fixed',value:350}}]});
  fireEvent.click(screen.getByText('Reload saved draft'));expect(field('温度 保留条件数值或公式').value).toBe('165');
+ fireEvent.click(screen.getByRole('button',{name:'增加一轮'}));
  fireEvent.change(field('first 结束条件'),{target:{value:'i = 3'}});fireEvent.change(field('later 结束条件'),{target:{value:'i = 3'}});fireEvent.change(field('模拟结束条件'),{target:{value:'N = 2'}});
  const plan=compileSchedule(h.current());expect(plan.counts).toEqual({inner:4,outer:3,total:12});expect(plan.point(3,2)).toMatchObject({temperature_c:165,pressure_bar:350});expect(plan.point(2,2).temperature_c).toBe(250);
 });
@@ -41,6 +42,7 @@ it('keeps the original interval and relative recurrence when editing a retained 
  const c=initial();c.schedule!.overrides[0]={id:'retained',rounds:{start:3,end:5,step:2},positions:{start:1,end:4},parameters:[{id:'saved-t',target:{kind:'temperature'},value:{mode:'relative',along:'path',start:100,step:-5,other_step:10}}]};
  const h=mount(c);fireEvent.click(screen.getByRole('button',{name:/轮次 3–5.*位置 1–4/}));fireEvent.change(field('温度 每步变化'),{target:{value:'-8'}});
  expect(h.current().schedule!.overrides[0]).toMatchObject({rounds:{start:3,end:5,step:2},positions:{start:1,end:4},parameters:[{value:{mode:'relative',along:'path',start:100,step:-8,other_step:10}}]});
+ fireEvent.click(screen.getByRole('button',{name:'增加一轮'}));
  fireEvent.change(field('模拟结束条件'),{target:{value:'N = 4'}});const plan=compileSchedule(h.current());expect([0,1,2].map(i=>plan.point(i,2).temperature_c)).toEqual([120,112,104]);expect(plan.point(1,3).temperature_c).toBe(250);
 });
 it('commits the input before rebuilding its preview and never compiles inside the change callback',()=>{

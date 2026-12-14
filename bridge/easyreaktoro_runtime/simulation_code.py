@@ -16,7 +16,7 @@ CELLS = (
      ("materials",),
      '# In inputs, specify species names, amounts and units; each species must belong to the system.\n# amount=None retains an unset base amount. Fill it only where a material input actually uses that base amount.'),
     ("conditions", "反应路径与条件", "沿路径依次反应，完成后开始下一轮；按设置更新条件与投料量。",
-     ("schedule", "loops", "points", "cycles", "equilibrium_constraints"),
+     ("schedule", "loops", "points", "cycles", "equilibrium_constraints", "calculation_type", "diagram"),
      '# loops: base defines initial T/P; inner/outer support repeat(count), range(start,end,step) or list(values).\n# target.kind: temperature / pressure / material_amount(material_id,species) / route_fraction(route_id,field).\n# Values override the target parameter; composition amounts retain input-row units; fraction field is fraction or fallback_fraction.\n# loops.round_conditions sets pressure_mode and optional pressure_bar for a specific round, overriding pressure variation without changing temperature.\n# pressure_mode: fixed specifies pressure; water_saturation uses pure-water saturation pressure at the actual temperature (0.01 <= T < 373.946 degC).\n# loops=None uses the retained points/cycles below; an active loops definition does not run the old point table.\n# Legacy points: temperature_increment_c / pressure_increment_bar are per-round increments; round_conditions sets absolute T/P for a round.'),
     ("transfers", "反应物料", "四类位置独立选择反应物料；执行顺序本身不会转移任何物质。",
      ("reaction_stages", "routes"),
@@ -169,11 +169,20 @@ def render_code(config, previous=None):
             comment = '\n'.join(line for line in comment.splitlines() if not line.startswith(('# loops=None', '# Legacy points')))
         if cell_id == 'transfers' and config.get('reaction_stages') is not None:
             fields = ('reaction_stages',)
+        if cell_id == 'conditions':
+            if config.get('calculation_type') == 'predominance':
+                fields = ('calculation_type', 'diagram')
+            elif config.get('calculation_type') is not None:
+                fields = ('calculation_type', *fields)
+        fields = tuple(key for key in fields if key not in ('calculation_type', 'diagram') or config.get(key) is not None)
         pre_constraints_comment = comment
         if cell_id == "conditions":
             comment += "\n# equilibrium_constraints: kind ph uses neutral titrant formula and exchange add_only/both; fugacity uses a database Gas species and a target in bar.\n# Each constraint has id, value and optional rounds/positions scopes; schedule target equilibrium_constraint(constraint_id) varies its value.\n# Exchange is external and is recorded separately from finite composition inputs; constraints outside their scopes are inactive."
         legacy_comment = comment
         comment = parameter_comment(cell_id, comment, config.get('reaction_stages') is not None)
+        if cell_id == 'conditions' and config.get('calculation_type') == 'predominance':
+            title, description = '优势图条件', '二维网格逐点独立求平衡；反应路径设置另外保留。'
+            comment = '# Independent equilibria: each grid node starts from fresh compositions.\n# x/y: variable, min, max, count, scale (linear/log); optional species or material_id.\n# variable: temperature (degC), pressure (bar), ph, eh (V), pe, activity, fugacity (bar), composition (portions).\n# fixed conditions are used unless the same quantity is an axis.\n# Charged reservoirs exchange the selected charge_balance_species to maintain zero net charge.\n# view: aqueous compares moles of element in dissolved species; assemblage reports coexisting minerals.\n# The inactive reaction schedule and transfers are retained when switching modes.'
         unchanged = all(config.get(key) == old_config.get(key) for key in fields)
         source = old_cells.get(cell_id) if unchanged else None
         if isinstance(source, str):
@@ -264,6 +273,8 @@ def check_parameter(name, value, context=None):
                 if not missing_amount(row['amount']):
                     number(row['amount'],q+'.amount')
                 require(row['unit'] in ('mol','g','kg'),q+'.unit','使用 mol、g 或 kg')
+    elif name in ('schedule', 'loops', 'points', 'cycles', 'equilibrium_constraints', 'reaction_stages', 'routes') and (context or {}).get('calculation_type') == 'predominance':
+        return
     elif name in ('points', 'cycles', 'loops') and (context or {}).get('schedule'):
         return
     elif name == 'points':
@@ -385,23 +396,27 @@ def parse_code(document, config, parameters_only=False):
                 field_nodes[name] = statement
             # Accept older cell formats and explicit None switches. The actual
             # assignments below determine which representation remains active.
-            optional = {'schedule', 'loops', 'reaction_stages', 'equilibrium_constraints'} | ({'points', 'cycles'} if cell['id'] == 'conditions' and ('schedule' in values or 'loops' in values) else set()) | ({'routes'} if cell['id'] == 'transfers' and 'reaction_stages' in values else set())
+            optional = {'schedule', 'loops', 'reaction_stages', 'equilibrium_constraints', 'calculation_type', 'diagram'} | ({'points', 'cycles'} if cell['id'] == 'conditions' and ('schedule' in values or 'loops' in values or ('diagram' in values and 'calculation_type' in values)) else set()) | ({'routes'} if cell['id'] == 'transfers' and 'reaction_stages' in values else set())
             missing = set(CELL_FIELDS[cell["id"]]) - set(values) - optional
             if missing:
                 raise CodeProblem("缺少参数：" + "、".join(sorted(missing)))
             # Visible parameter assignments select the active representation.
             # A schedule introduced during UI migration must not mask edits to
             # an older loops/points cell; the same applies to stages/routes.
-            if cell['id'] == 'conditions' and 'equilibrium_constraints' not in values:
+            if cell['id'] == 'conditions' and not ('diagram' in values and 'calculation_type' in values) and 'equilibrium_constraints' not in values:
                 parsed.pop('equilibrium_constraints', None)
-            if cell['id'] == 'conditions' and 'schedule' not in values:
+            if cell['id'] == 'conditions' and not ('diagram' in values and 'calculation_type' in values) and 'schedule' not in values:
                 parsed.pop('schedule', None)
                 if 'loops' not in values:
                     parsed.pop('loops', None)
             if cell['id'] == 'transfers' and 'reaction_stages' not in values and 'routes' in values:
                 parsed.pop('reaction_stages', None)
+            if cell['id'] == 'conditions' and 'calculation_type' not in values and parsed.get('calculation_type') == 'predominance':
+                # A legacy reaction cell explicitly selects its visible workflow.
+                # Never execute a hidden grid just because the base had one.
+                parsed['calculation_type'] = 'reaction'
             for name, value in values.items():
-                if name in ('schedule', 'loops', 'reaction_stages', 'equilibrium_constraints') and value is None:
+                if name in ('schedule', 'loops', 'reaction_stages', 'equilibrium_constraints', 'calculation_type', 'diagram') and value is None:
                     parsed.pop(name, None)
                     continue
                 if name == "water_species" and value is None:

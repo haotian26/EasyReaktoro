@@ -184,6 +184,11 @@ class EquilibriumTests(unittest.TestCase):
         na=next(x for x in rows[0]["species"] if x["species"]=="Na+")
         cl=next(x for x in rows[0]["species"] if x["species"]=="Cl-")
         self.assertNotAlmostEqual(na["activity_coefficient"],cl["activity_coefficient"],places=5)
+        for point in rows:
+            for species in point["species"]:
+                if species["molality"]:
+                    expected = species["molality"] * species["activity_coefficient"]
+                    self.assertAlmostEqual(species["activity"]/expected, 1, delta=1e-11)
         self.assertTrue(0<rows[0]["summary"]["water_activity"]<1)
 
     def test_non_sodium_chloride_solution_runs_without_composition_gate_or_warning(self):

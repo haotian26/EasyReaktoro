@@ -17,7 +17,7 @@ export function mockHistory(payload:any){
   payload.ids.forEach((id:string)=>trashedHistoryDocuments.delete(id));return {success:true,deleted:payload.ids.length};
  }
 
- if(payload.action==='list')return {directory:'/test/Simulations',unreadable:0,entries:[...(payload.trash?trashedHistoryDocuments:historyDocuments).values()].map(d=>({id:d.id,name:d.config.name,database:d.database,updated_at:d.updated_at,species_count:d.config.species.length,point_count:loopCounts(d.config).inner,last_result:d.last_result}))};
+ if(payload.action==='list')return {directory:'/test/Simulations',unreadable:0,entries:[...(payload.trash?trashedHistoryDocuments:historyDocuments).values()].map(d=>({id:d.id,name:d.config.name,project:d.config.project,database:d.database,updated_at:d.updated_at,species_count:d.config.species.length,point_count:loopCounts(d.config).inner,last_result:d.last_result}))};
  if(payload.action==='delete'){historyDocuments.delete(payload.id);trashedHistoryDocuments.delete(payload.id);return {success:true};}
  if(payload.action==='trash'){trashedHistoryDocuments.set(payload.id,historyDocuments.get(payload.id));historyDocuments.delete(payload.id);return {success:true};}
  if(payload.action==='restore'){historyDocuments.set(payload.id,trashedHistoryDocuments.get(payload.id));trashedHistoryDocuments.delete(payload.id);return {success:true};}

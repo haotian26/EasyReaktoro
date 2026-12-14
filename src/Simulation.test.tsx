@@ -3,6 +3,7 @@ import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-libra
 import {historyDocuments,trashedHistoryDocuments,resultHistoryEntries,mockHistory,currentHistory,flushHistory} from './test-history';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import Simulation from './Simulation';
+import {setLanguage} from './i18n';
 import {SimulationConditions} from './SimulationConditions';
 import {compileSchedule} from './simulation-schedule';
 import {ActivityEquations,MODEL_NAMES,SimulationActivity} from './SimulationActivity';
@@ -20,7 +21,7 @@ const runtime={available:true,version:'2.13.0'};
 const runConfig={...structuredClone(DEFAULT_CONFIG),name:'loaded',species:['water'],materials:[{id:'initial',name:'初始物质',inputs:[{species:'water',amount:1,unit:'kg' as const}]}],activity_model:'ideal' as const};
 let handler:(action:string,payload:any)=>any;
 beforeEach(()=>{const values=new Map<string,string>();Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value),removeItem:(key:string)=>values.delete(key),clear:()=>values.clear()}});vi.clearAllMocks();historyDocuments.clear();trashedHistoryDocuments.clear();resultHistoryEntries.clear();handler=(action)=>action==='catalog'?{items}:action==='validate'?{total:1}:{};mocks.invoke.mockImplementation((command,{payload})=>Promise.resolve().then(()=>command==='simulation_history'?mockHistory(payload):handler(payload.action,payload)));});
-afterEach(cleanup);
+afterEach(()=>{cleanup();setLanguage('zh-CN');});
 const start=()=>screen.getByRole('button',{name:/运行 .* 个平衡点/});
 async function loaded(){const key='easyreaktoro.simulation.v2:/test/sim.rtdb';if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(DEFAULT_CONFIG));const result=render(<Simulation summary={summary} runtime={runtime} onDatabases={()=>{}}/>);await waitFor(()=>expect((screen.getByRole('button',{name:'参与平衡 water'}) as HTMLButtonElement).disabled).toBe(false));return result;}
 async function selectWater(){await loaded();fireEvent.click(screen.getByRole('button',{name:'参与平衡 water'}));fireEvent.click(screen.getByRole('tab',{name:/初始物质/}));fireEvent.click(screen.getByRole('button',{name:'添加投料 water'}));}
@@ -291,5 +292,86 @@ it('uses the toolbar undo history inside graphical text and number fields, while
  for(const value of ['','1','18','180'])fireEvent.change(temperature,{target:{value}});
  fireEvent.keyDown(temperature,{key:'z',metaKey:true});expect(temperature.value).toBe('250');
  fireEvent.click(screen.getByRole('button',{name:'重做模拟修改'}));expect(temperature.value).toBe('180');
+ fireEvent.click(screen.getByRole('button',{name:'添加一步'}));
  const preview=screen.getByLabelText('预览路径位置');fireEvent.keyDown(preview,{key:'z',metaKey:true});expect(temperature.value).toBe('180');
+});
+
+describe('three steps and an optional model editor',()=>{
+ it('offers a checked run from conditions without visiting models',async()=>{
+  mocks.open.mockResolvedValue(null);
+  await selectWater();
+  fireEvent.click(screen.getByRole('tab',{name:/计算流程/}));
+  await screen.findByText(/可直接运行/);
+  const model=screen.getByRole('tab',{name:/活度模型 Extended Debye/});
+  expect(model.textContent).not.toContain('04');
+  expect(screen.queryByRole('button',{name:/下一步/})).toBeNull();
+  fireEvent.click(start());
+  await waitFor(()=>expect(mocks.open).toHaveBeenCalledOnce());
+  const call=mocks.invoke.mock.calls.find(([,a])=>a.payload.action==='validate');
+  expect(call?.[1].payload.config.activity_model).toBe('nacl_edh');
+  expect(mocks.invoke.mock.calls.some(([,a])=>a.payload.action==='start')).toBe(false);
+  expect(model.getAttribute('aria-selected')).toBe('false');
+ });
+ it('keeps the model and position when switching languages and reports missing solvent',async()=>{
+  await loaded();
+  fireEvent.click(screen.getByRole('button',{name:'参与平衡 water'}));
+  fireEvent.click(screen.getByRole('button',{name:'参与平衡 carbon dioxide'}));
+  fireEvent.click(screen.getByRole('tab',{name:/初始物质/}));
+  fireEvent.click(screen.getByRole('button',{name:'添加投料 carbon dioxide'}));
+  fireEvent.change(screen.getByLabelText('carbon dioxide 投料量'),{target:{value:'0.01'}});
+  fireEvent.click(screen.getByRole('tab',{name:/计算流程/}));
+  const issue=await screen.findByRole('button',{name:'请在初始物质中加入水溶剂'});
+  act(()=>setLanguage('en'));
+  expect(screen.getByRole('tab',{name:/Calculation process/}).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab',{name:/Activity model Extended Debye/})).toBeTruthy();
+  expect(issue.textContent).toContain('Add the water solvent');
+  expect(screen.queryByText(/Click Run to check/)).toBeNull();
+  fireEvent.click(issue);
+  expect(screen.getByRole('tab',{name:/Initial materials/}).getAttribute('aria-selected')).toBe('true');
+ });
+ it('links a missing ion parameter to its editor without switching models',async()=>{
+  await selectWater();
+  fireEvent.click(screen.getByRole('tab',{name:/系统 species/}));
+  fireEvent.click(screen.getByRole('button',{name:'参与平衡 sodium'}));
+  fireEvent.click(screen.getByRole('tab',{name:/计算流程/}));
+  const issue=await screen.findByRole('button',{name:/1 个离子尺寸/});
+  expect(screen.queryByText(/可直接运行/)).toBeNull();
+  fireEvent.click(issue);
+  expect(screen.getByRole('tab',{name:/活度模型/}).getAttribute('aria-selected')).toBe('true');
+  expect((screen.getByLabelText('水相活度模型') as HTMLSelectElement).value).toBe('nacl_edh');
+  expect(screen.getByText('1 个 species 的尺寸参数待设置')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('水相活度模型'),{target:{value:'davies'}});
+  expect(await screen.findByRole('tab',{name:/活度模型 Davies/})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:/1 个离子尺寸/})).toBeNull();
+ });
+ it('shows the gas model alone for gas species and both models for mixtures',async()=>{
+  const gas:SimSpecies={...carbon,phase:'gas',name:'CO2(g)'};
+  handler=action=>action==='catalog'?{items:[water,gas]}:{};
+  await loaded();
+  fireEvent.click(screen.getByRole('button',{name:'参与平衡 CO2(g)'}));
+  fireEvent.click(await screen.findByRole('tab',{name:/气相逸度模型 理想气体/}));
+  expect(screen.queryByLabelText('水相活度模型')).toBeNull();
+  expect(screen.queryByText('离子尺寸来源')).toBeNull();
+  fireEvent.change(screen.getByLabelText('气相逸度模型'),{target:{value:'peng_robinson'}});
+  fireEvent.click(screen.getByRole('tab',{name:/系统 species/}));
+  fireEvent.click(screen.getByRole('button',{name:'参与平衡 water'}));
+  expect(await screen.findByRole('tab',{name:/Extended Debye–Hückel · Peng–Robinson/})).toBeTruthy();
+ });
+ it('keeps diagram guidance on the correct input and reports incompatible models',async()=>{
+  await selectWater();
+  fireEvent.click(screen.getByRole('button',{name:'优势图'}));
+  await screen.findByRole('tab',{name:/优势图设置/});
+  expect(screen.queryByRole('button',{name:/下一步/})).toBeNull();
+  expect(screen.queryByText(/可直接运行/)).toBeNull();
+  fireEvent.click(screen.getByRole('tab',{name:/活度模型/}));
+  expect((screen.getByRole('option',{name:/PHREEQC/}) as HTMLOptionElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText('求解设置',{selector:'summary'}));
+  fireEvent.change(screen.getByLabelText(/守恒误差限值/),{target:{value:'1'}});
+  fireEvent.click(screen.getByRole('button',{name:'设置摘要'}));
+  await screen.findByText(/请将守恒误差限值/);
+  const tolerance=screen.getByLabelText(/守恒误差限值/);
+  fireEvent.change(tolerance,{target:{value:'1e-9'}});
+  await waitFor(()=>expect(screen.queryByText(/请将守恒误差限值/)).toBeNull());
+  expect(tolerance.closest('details')?.open).toBe(true);
+ });
 });

@@ -1,0 +1,25 @@
+.chart-export,.measurement-file,.measurement-columns,.measurement-preview-header,.measurement-apply{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0
+}
+.chart-export{
+  justify-content:flex-end;margin-top:9px;border-top:1px solid var(--line);padding-top:8px;
+  color:var(--muted);font-size:12px;gap:5px
+}
+.chart-export small,.measurement-file small{margin-right:auto;min-width:0}
+.chart-export button,.measurement-file button,.measurement-apply button{
+  min-height:26px;padding:3px 8px;background:var(--surface-soft);color:var(--text);
+  border:1px solid var(--line);border-radius:6px;font-size:12px;cursor:pointer
+}
+.chart-export button:enabled:hover,.measurement-file button:enabled:hover,.measurement-apply button:enabled:hover{
+  border-color:var(--accent);color:var(--accent)
+}
+.measurement-file input[type=file]{display:none}
+.measurement-preview{
+  padding:9px 11px;display:grid;gap:8px;min-width:0;background:var(--surface-soft);border:1px solid var(--line);border-radius:8px
+}
+.measurement-preview-header{justify-content:space-between}
+.measurement-preview-header label{display:flex;align-items:center;gap:5px}
+.measurement-columns label{min-width:0;flex:1 1 165px;display:grid;gap:4px}
+.measurement-apply{justify-content:flex-end}
+.measurement-apply small{margin-right:auto}
+.research-plot .research-controlled{color:#bc711d}

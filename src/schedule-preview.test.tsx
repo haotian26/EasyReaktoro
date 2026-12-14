@@ -51,8 +51,8 @@ it('distinguishes selected portions of a preceding result from uncomputed specie
 it('shows a useful incomplete-state message rather than a false graph or adjustable point',()=>{
  const c=config();c.schedule!.positions=0;const {container}=render(<Harness initial={c}/>);expect(screen.getByRole('status')).toBeTruthy();expect(container.querySelector('svg.loop-diagram')).toBeNull();expect(screen.queryByRole('button',{name:'单独调整此处'})).toBeNull();
 });
-it('keeps a one-reaction preview compact with only the real adjustment action',()=>{
- const c=config();c.schedule!.positions=1;c.schedule!.rounds=1;const {container}=render(<Harness initial={c}/>);expect(container.querySelector('.loop-diagram__canvas')).toBeNull();expect(screen.queryByRole('button',{name:'查看反应物'})).toBeNull();expect(screen.getByRole('button',{name:'单独调整此处'})).toBeTruthy();expect((screen.getByLabelText('预览路径位置') as HTMLInputElement).value).toBe('1');
+it('shows evaluated inputs for a single point and retains dormant settings without redundant navigation',()=>{
+ const c=config();c.schedule!.positions=1;c.schedule!.rounds=1;c.schedule!.overrides[0].positions={start:3,end:3};const {container}=render(<Harness initial={c}/>);expect(container.querySelector('.loop-diagram__canvas')).toBeNull();expect(screen.queryByRole('button',{name:'查看反应物'})).toBeNull();expect(screen.queryByRole('button',{name:'单独调整此处'})).toBeNull();expect(screen.queryByLabelText('预览路径位置')).toBeNull();expect(container.querySelector('[data-actual-temperature]')?.textContent).toContain('250');expect(container.querySelector('details.schedule-preview__composition[open]')).toBeTruthy();expect(screen.getByText('本次不生效 · 条件已保留')).toBeTruthy();
 });
 it('does not select an out-of-range coordinate while a number field is being edited',()=>{
  render(<Harness initial={config()}/>);const input=screen.getByLabelText('预览路径位置');fireEvent.change(input,{target:{value:'100'}});expect(input.getAttribute('aria-invalid')).toBe('true');expect(screen.getByLabelText('第 1 轮 · 位置 1')).toBeTruthy();fireEvent.blur(input);expect((input as HTMLInputElement).value).toBe('1');

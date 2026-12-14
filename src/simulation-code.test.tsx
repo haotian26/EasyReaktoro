@@ -7,8 +7,9 @@ import scheduledEmptyBase from './fixtures/scheduled-empty-base.ersim.json';
 import {historyDocuments,mockHistory,currentHistory,flushHistory} from './test-history';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import Simulation from './Simulation';
-import {DEFAULT_CONFIG,Config,readConfig} from './simulation-types';
+import {DEFAULT_CONFIG,Config,readConfig,type SimSpecies} from './simulation-types';
 import {compileSchedule,defaultSchedule} from './simulation-schedule';
+import {defaultDiagram} from './simulation-diagram';
 const mocks=vi.hoisted(()=>({invoke:vi.fn(),open:vi.fn(),save:vi.fn()}));
 vi.mock('@tauri-apps/api/core',()=>({invoke:mocks.invoke}));
 vi.mock('@tauri-apps/plugin-dialog',()=>({open:mocks.open,save:mocks.save}));
@@ -19,7 +20,7 @@ const key='easyreaktoro.simulation.v2:/test/code.rtdb';
 const cfg={...structuredClone(DEFAULT_CONFIG),name:'代码测试',species:['water'],activity_model:'ideal' as const,materials:[{id:'initial',name:'water recipe',inputs:[{species:'water',amount:1,unit:'kg' as const}]}]};
 const summary={handle_id:'db',kind:'rtdb',path:'/test/code.rtdb',dirty:false};
 const runtime={available:true};
-const items=[{name:'water',formula:'H2O',phase:'aqueous',elements:['H','O'],is_water:true,disabled:false,reason:'',charge:0,ion_size:null}];
+const items:SimSpecies[]=[{name:'water',formula:'H2O',phase:'aqueous',elements:['H','O'],is_water:true,disabled:false,reason:'',charge:0,ion_size:null}];
 const documentFor=(c:any)=>({version:2,cells:['system','materials','conditions','transfers','activity','solver','runtime','build','states','equilibrium','inventory','collect','process','execute'].map(id=>({id,title:id,description:id,baseline_source:'# preserved comment',kind:['runtime','build','states','equilibrium','inventory','collect','process','execute'].includes(id)?'execution':undefined,source:id==='conditions'?JSON.stringify(c):'# preserved comment'}))});
 let custom:((a:string,p:any)=>any)|null;
 beforeEach(()=>{
@@ -44,6 +45,51 @@ const calls=(action:string)=>mocks.invoke.mock.calls.filter(([,a])=>a.payload.ac
 const actualConditions=(c:Config)=>compileSchedule(readConfig(c,{allowDraft:true})).point(0,0);
 function conditionInput(label:'温度'|'压力'){return screen.getByLabelText(`first_start ${label}`) as HTMLInputElement;}
 
+describe('diagram effective-input validation',()=>{
+ const diagramConfig=()=>{
+  const c:Config={...structuredClone(cfg),calculation_type:'predominance'};c.diagram=defaultDiagram(c,items);
+  c.diagram.element='H';c.diagram.x={variable:'pressure',min:1,max:5,count:3,scale:'linear'};c.diagram.y.count=2;
+  return c;
+ };
+ it('preserves an unused amount through UI/code, settings reload and execution',async()=>{
+  const c=diagramConfig();c.materials.push({id:'draft',name:'Draft',inputs:[{species:'water',amount:NaN,unit:'kg'}]});c.diagram!.compositions.draft=0;
+  localStorage.setItem(key,JSON.stringify(encodeDraft(c)));await openCode();
+  expect(calls('code_render')[0].config.materials[1].inputs[0].amount).toEqual({easyreaktoro_empty_number:true});
+  mocks.save.mockResolvedValue('/test/unused-diagram.ersim.json');fireEvent.click(screen.getByRole('button',{name:'保存设置'}));
+  await waitFor(()=>expect(calls('save_settings')).toHaveLength(1));const saved=calls('save_settings')[0];
+  expect(saved.config.materials[1].inputs[0].amount).toEqual({easyreaktoro_empty_number:true});
+  custom=action=>action==='load_settings'?saved:undefined;mocks.open.mockResolvedValue('/test/unused-diagram.ersim.json');
+  fireEvent.click(screen.getByRole('button',{name:'载入设置'}));await screen.findByText(/已从设置文件新建独立模拟/);
+  await waitFor(()=>expect((screen.getByRole('button',{name:'图形'}) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button',{name:'图形'}));await waitFor(()=>expect(screen.getByRole('button',{name:'图形'}).getAttribute('aria-pressed')).toBe('true'));
+  mocks.open.mockResolvedValue('/test/output');const run=await screen.findByRole('button',{name:'运行 6 个平衡点'});
+  await waitFor(()=>expect((run as HTMLButtonElement).disabled).toBe(false));fireEvent.click(run);
+  await waitFor(()=>expect(calls('start')).toHaveLength(1));
+  expect(calls('validate')[0].config.materials[1].inputs[0].amount).toEqual({easyreaktoro_empty_number:true});
+  expect(calls('start')[0].config.diagram.compositions.draft).toBe(0);
+  expect(calls('start')[0].config.materials[1].inputs[0].amount).toEqual({easyreaktoro_empty_number:true});
+ });
+ it('rejects a newly enabled blank composition before choosing a result folder or showing stale code',async()=>{
+  const c=diagramConfig();c.materials.push({id:'draft',name:'Draft',inputs:[{species:'water',amount:NaN,unit:'kg'}]});c.diagram!.compositions.draft=0;
+  localStorage.setItem(key,JSON.stringify(encodeDraft(c)));await openCode();
+  fireEvent.click(screen.getByRole('button',{name:'图形'}));await waitFor(()=>expect(screen.getByRole('button',{name:'图形'}).getAttribute('aria-pressed')).toBe('true'));
+  fireEvent.click(screen.getByRole('tab',{name:/优势图设置/}));fireEvent.change(screen.getByLabelText('Draft 份数'),{target:{value:'1'}});
+  fireEvent.click(screen.getByRole('button',{name:'运行 6 个平衡点'}));
+  await waitFor(()=>expect(screen.getByRole('tab',{name:/初始物质/}).getAttribute('aria-selected')).toBe('true'));
+  expect(calls('validate')).toHaveLength(0);expect(calls('start')).toHaveLength(0);expect(mocks.open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'代码'}));await screen.findByText(/数值尚未填完整/);
+  expect(calls('code_render')).toHaveLength(1);expect(screen.getByRole('button',{name:'图形'}).getAttribute('aria-pressed')).toBe('true');
+ });
+ it('blocks an empty active composition even when an excluded composition contains water',async()=>{
+  const c=diagramConfig();c.materials.push({id:'empty',name:'Empty',inputs:[]});c.diagram!.compositions={initial:0,empty:1};
+  localStorage.setItem(key,JSON.stringify(c));render(<Simulation summary={summary} runtime={runtime} onDatabases={()=>{}}/>);
+  const run=await screen.findByRole('button',{name:'运行 6 个平衡点'});await waitFor(()=>expect((run as HTMLButtonElement).disabled).toBe(false));fireEvent.click(run);
+  await waitFor(()=>expect(screen.getByRole('tab',{name:/优势图设置/}).getAttribute('aria-selected')).toBe('true'));
+  expect(screen.getAllByText(/当前设置没有实际投料/).length).toBeGreaterThan(0);
+  expect(calls('validate')).toHaveLength(0);expect(calls('start')).toHaveLength(0);expect(mocks.open).not.toHaveBeenCalled();
+ });
+});
+
 describe('UI and code integration',()=>{
  it('keeps unfinished code in its own simulation when creating and switching history',async()=>{
   await openCode();edit('unfinished custom calculation [');fireEvent.click(screen.getByRole('button',{name:'新建模拟'}));await screen.findByText(/已新建模拟/);
@@ -63,6 +109,7 @@ describe('UI and code integration',()=>{
   await openCode();fireEvent.click(screen.getByRole('button',{name:'图形'}));await waitFor(()=>expect(screen.getByRole('button',{name:'图形'}).getAttribute('aria-pressed')).toBe('true'));
   fireEvent.click(screen.getByRole('tab',{name:/计算流程/}));
   fireEvent.change(screen.getByLabelText('first_start 温度'),{target:{value:'150'}});
+ fireEvent.click(screen.getByRole('button',{name:'添加一步'}));
   fireEvent.change(screen.getByLabelText('first_following 温度'),{target:{value:'T-20'}});
   fireEvent.change(screen.getByLabelText('first_start 压力'),{target:{value:'Psat(T)'}});
   fireEvent.change(screen.getByLabelText('first_following 压力'),{target:{value:'Psat(T)'}});
@@ -248,4 +295,29 @@ it('keeps an unfinished unused stage through code switching in unequal rounds',a
  c.schedule!.parameters.push({id:'unused-amount',target:{kind:'route_fraction',route_id:'retained-unused',field:'fraction'},value:{mode:'relative',along:'path',start:NaN,step:NaN,other_step:0}});
  localStorage.setItem(key,JSON.stringify(encodeDraft(c)));await openCode();
  const sent=readConfig(calls('code_render').at(-1).config,{allowDraft:true});expect(compileSchedule(sent).lengths).toEqual([1,3]);expect(Number.isNaN(sent.reaction_stages!.first_following[0].fraction)).toBe(true);
+});
+it('retains project notes on disk and searches by project without replacing the model',async()=>{
+ const view=render(<Simulation summary={summary} runtime={runtime} onDatabases={()=>{}}/>);
+ await screen.findByRole('button',{name:'参与平衡 water'});
+ fireEvent.click(screen.getByText('文件'));
+ fireEvent.click(screen.getByRole('button',{name:'项目与备注…'}));
+ fireEvent.change(screen.getByLabelText('项目名称'),{target:{value:'Brine study'}});
+ fireEvent.change(screen.getByLabelText('备注'),{target:{value:'Brine 1'}});
+ const more=screen.getByText('模型假设与适用范围');
+ expect(more.closest('details')?.open).toBe(false);
+ fireEvent.click(more);
+ fireEvent.change(screen.getByLabelText('模型假设'),{target:{value:'Closed path'}});
+ fireEvent.click(screen.getByRole('button',{name:'应用'}));
+ await act(flushHistory);
+ const doc=currentHistory();
+ expect(doc.config.project).toMatchObject({name:'Brine study',conditions:'Brine 1',assumptions:'Closed path'});
+ expect(doc.config.species).toEqual(['water']);
+ view.unmount();render(<Simulation summary={summary} runtime={runtime} onDatabases={()=>{}}/>);
+ await screen.findByRole('button',{name:'参与平衡 water'});
+ fireEvent.click(screen.getByRole('button',{name:'模拟历史'}));
+ const search=screen.getByLabelText('搜索模拟历史');
+ fireEvent.change(search,{target:{value:'not my project'}});
+ expect(screen.queryByText(/Brine study/)).toBeNull();
+ fireEvent.change(search,{target:{value:'brine study'}});
+ await screen.findByText(/Brine study/);
 });
