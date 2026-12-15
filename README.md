@@ -4,13 +4,13 @@ EasyReaktoro is an unofficial macOS interface for Reaktoro. Manage thermodynamic
 
 EasyReaktoro 是 Reaktoro 的非官方 macOS 图形界面，可管理热力学数据库，计算单点平衡、多轮水岩反应和优势图，并在同一张图上比较模拟结果与实测值。
 
-[English](#quick-start) · [简体中文](#快速上手) · [v0.25.1 Release](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.25.1) · [更新日志](CHANGELOG.md)
+[English](#quick-start) · [简体中文](#快速上手) · [v0.25.2 Release](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.25.2) · [更新日志](CHANGELOG.md)
 
 | Download / 下载 | Use / 用途 |
 | --- | --- |
-| [EasyReaktoro-v0.25.1.dmg](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/EasyReaktoro-v0.25.1.dmg) | Desktop app for Apple Silicon Macs running macOS 13 or later · macOS 桌面应用 |
-| [easyreaktoro 0.7.3](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/easyreaktoro-0.7.3-py3-none-any.whl) | Python API and CLI for simulations and analysis · 独立模拟与分析接口 |
-| [easyreaktoro-rtdb 0.7.3](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/easyreaktoro_rtdb-0.7.3-py3-none-any.whl) | Load RTDB files into Reaktoro in Python or Jupyter · 独立数据库读取器 |
+| [EasyReaktoro-v0.25.2.dmg](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.2/EasyReaktoro-v0.25.2.dmg) | Desktop app for Apple Silicon Macs running macOS 13 or later · macOS 桌面应用 |
+| [easyreaktoro 0.7.4](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.2/easyreaktoro-0.7.4-py3-none-any.whl) | Python API and CLI for simulations and analysis · 独立模拟与分析接口 |
+| [easyreaktoro-rtdb 0.7.4](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.2/easyreaktoro_rtdb-0.7.4-py3-none-any.whl) | Load RTDB files into Reaktoro in Python or Jupyter · 独立数据库读取器 |
 
 Choose the one you need. All three use an external Python environment with Reaktoro for calculations. Each package is distributed without databases.
 
@@ -39,6 +39,7 @@ For a **Predominance diagram**, select two axes and the fixed conditions. Each n
 - **Elements** shows phase and species contributions at a selected point. Export a point breakdown or element totals for the whole run.
 - **Add measurements** accepts pasted data or a table. Match by temperature and pressure, or by round and step if conditions repeat. Choose **Compare → Show on chart**.
 - **Compare runs** adds other runs to a reaction path chart. Each run uses its own samples. If a new X quantity is missing, add the run again on that axis. Switching back restores the earlier coordinates. Choose **Inputs and differences** to inspect a point-by-point comparison.
+- **Export CSV** in the chart toolbar exports curves enabled in the legend for the displayed conditions. It keeps X values, sample coordinates, gaps and samples outside the zoom. **Include hidden** adds hidden curves and their overlays for one export.
 - **Save workspace** creates an offline HTML file. It includes the loaded results and all overlays, even hidden measurements and comparison coordinates for other axes. Use **Figure settings** to clear overlays before sharing if needed. A complete run folder also contains a database snapshot.
 
 ### Work with databases
@@ -76,6 +77,7 @@ The [Python API and CLI guide](docs/PYTHON_API.md) includes a two-point brine ex
 - 在反应路径主图点“添加实测数据”，粘贴或导入测量值，点“对照 → 叠加到主图”。温压重复时按轮次和位置匹配。
 - 选好横纵轴后点“比较模拟”，勾选其他结果并点“添加到图中”。各组保留自己的采样点，步数和温压可以不同。以 pH 等性质作横轴时，默认显示同一采样点的 X/Y 散点。若其他模拟还没有该横轴数据，在当前横轴重新添加即可。切回原横轴时保留已读取的坐标。
 - 要核对输入或计算差值，点“输入差异与逐点比较”，也可从结果历史依次勾选 2 至 6 组进行比较。解释差值前先核对各点的实际温压。
+- 主图“导出 CSV”默认导出当前条件下图例中可见的曲线和关联数据，保留横轴、采样位置、缺失值及缩放范围外的点。勾选“含隐藏曲线”只对本次导出生效。
 - “保存工作区”将已载入的结果和图表设置存入离线 HTML。文件也包含隐藏的实测点和其他横轴的比较数据。分享前可在“图设置”清除叠加数据。完整运行目录中的 `input.json` 含数据库快照，分享时请留意数据范围。
 
 ### 管理数据库
@@ -104,7 +106,7 @@ The [Python API and CLI guide](docs/PYTHON_API.md) includes a two-point brine ex
 构建需要 Node.js 20+、npm、Rust 稳定工具链及 Xcode Command Line Tools。完整测试需要含 Reaktoro 和 NumPy 的 Python 环境。打包 Python 组件还需要 pip、setuptools 和 wheel。
 
 ```bash
-git clone --branch v0.25.1 https://github.com/haotian26/EasyReaktoro.git
+git clone --branch v0.25.2 https://github.com/haotian26/EasyReaktoro.git
 cd EasyReaktoro
 npm ci
 npm test
@@ -115,6 +117,8 @@ bash scripts/build-macos.sh
 python scripts/build-python.py
 bash scripts/package-macos.sh
 ```
+
+运行 Python 测试时会自动检查盐水活度、方解石反应、两轮物料传递及固定 pH 的碳酸盐优势图。可用 `python -B -m unittest discover -s tests -p test_scientific_regression.py -v` 单独运行这 10 个平衡点。基准使用 Reaktoro 2.13.0 和 SUPCRT 的 supcrtbl，核对软件数值一致性与守恒。未安装 Reaktoro 时这组测试会标为跳过。
 
 默认应用位于 `src-tauri/target/release/bundle/macos/EasyReaktoro.app`。打包脚本将版本一致的应用和 Applications 链接放入 DMG。两个 Python 包与 DMG 均输出到 `release/`。未安装 Reaktoro 时，可运行 `python3 -B -m unittest discover -s tests -p test_quality.py -v` 检查离线功能。
 

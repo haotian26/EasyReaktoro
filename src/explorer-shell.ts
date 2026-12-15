@@ -133,6 +133,9 @@ buildShell=()=>{
  originalBuildShell();
  if(embedded){
   $('language')?.remove();
+  $('workspace-filename').hidden=true;
+  document.querySelector('label[for="workspace-filename"]').hidden=true;
+  $('save-confirm').textContent=L('继续保存…','Continue…');
   $('add-measurements').onclick=()=>postQuantity('measurements');
   $('compare-runs').onclick=()=>postQuantity('compare-runs');
   $('export-element').onclick=()=>{const el=inspectedElement();if(el&&hasRun())notifyHost({type:'export-element',runKey,element:el.name});};
@@ -219,8 +222,13 @@ install=payload=>{
  if(editor){const field=$(editor.id);if(field&&!field.disabled){if(editor.id==='x-search'){field.value=editor.value;renderXAxisOptions();}field.focus({preventScroll:true});if(typeof field.setSelectionRange==='function'&&Number.isInteger(editor.start))field.setSelectionRange(editor.start,editor.end);}}
  if(!installingHost){externalMode=true;syncRunActions();latestRevision++;notifyHost({type:'external-dataset',name:String(payload.name || '')});}
 };
-function requestWorkspaceSave(){if(!model || document.querySelector('dialog[open]'))return;if(embedded){$('workspace-filename').value=safeName(rawPayload?.name || 'Workspace for Reaktoro','html');saveWorkspace();}else showDialog('save-dialog');}
-// Native save is a single dialog and acknowledges cancellation/errors before showing success.
+function requestWorkspaceSave(){
+ if(!model||document.querySelector('dialog[open]')||$('save-confirm').disabled)return;
+ if(embedded)$('workspace-filename').value=safeName(rawPayload?.name||'Workspace for Reaktoro','html');
+ if(!embedded||needsSaveReview())showDialog('save-dialog');
+ else saveWorkspace();
+}
+// Ordinary desktop saves go directly to the native file chooser.
 if(embedded){
  download=async(blob,name)=>{
   const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
@@ -233,7 +241,6 @@ if(embedded){
   }
   if(e.target.closest('#save-workspace')){e.preventDefault();e.stopImmediatePropagation();requestWorkspaceSave();}},true);
 }
-document.addEventListener('keydown',e=>{if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase()==='s'){e.preventDefault();e.stopImmediatePropagation();requestWorkspaceSave();}},true);
 async function installNativeFiles(files,requestId){
  const serial=++workspaceSerial;
  const payload=await readFiles(files.map(file=>({name:file.name,size:file.size,lastModified:file.last_modified,text:async()=>file.text})));

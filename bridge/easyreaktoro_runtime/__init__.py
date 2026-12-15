@@ -1,6 +1,6 @@
 """EasyReaktoro's lightweight external-Reaktoro bridge package."""
 
-__version__ = "0.7.3"
+__version__ = "0.7.4"
 
 from .loader import load_database, ion_size_parameters, activity_parameters, resolve_ion_size_parameter
 

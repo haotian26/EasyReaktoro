@@ -35,6 +35,16 @@ button.primary{background:var(--blue);color:var(--accent-text);border-color:var(
 #save-workspace small{display:block;font-size:10px;font-weight:450;line-height:1.25;white-space:nowrap}
 </style>
 <style id="simplified-view">
+.csv-option{display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:4px 3px;color:var(--ink)}
+.csv-option input{margin:0;accent-color:var(--blue)}
+#save-dialog{width:510px;padding:20px}
+#save-dialog .dialog-footer{flex-wrap:wrap}
+#workspace-inventory{list-style:none;max-height:29vh;overflow:auto;margin:12px 0 0;padding:3px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+#workspace-inventory li{display:flex;flex-wrap:wrap;gap:3px 12px;padding:8px 0;font-size:12px;line-height:1.55}
+#workspace-inventory li+li{border-top:1px solid var(--line)}
+#workspace-inventory strong{min-width:8em;color:var(--muted);font-weight:550}
+#workspace-inventory span{flex:1 1 150px;overflow-wrap:anywhere}
+
 [hidden]{display:none!important}.tabs{gap:4px;justify-content:space-between;flex-wrap:wrap}
 .tabs button{font-size:12px;line-height:1.4}.tabs button.active{color:var(--blue)}
 .axis-settings{margin:0;max-width:100%}.axis-settings>summary{cursor:pointer;color:var(--muted);font-size:12px}
@@ -375,10 +385,40 @@ function workspaceScopeDetail(scope=workspaceScope()){
  const pending=scope.planned_points!==null&&scope.planned_points>(scope.source_points??scope.loaded_points)?L('原计划 '+scope.planned_points.toLocaleString()+' 点；计划点数不代表已有结果。','The plan contains '+scope.planned_points.toLocaleString()+' points; planned points are not necessarily completed results.'):'';
  return L('保存当前载入的 '+loaded+' 点及图表设置，不随横轴、轮次筛选或缩放缩减。','Saves all '+loaded+' loaded points and figure settings, regardless of X-axis, round filters or zoom.')+' '+extent+(pending?' '+pending:'');
 }
+function needsSaveReview(){
+ return chartOverlays().length>0||state.charts.some(c=>c.hidden.length||c.collapsed);
+}
+function reviewWorkspace(){
+ const items=[],add=(group,text)=>items.push([group,text]);
+ for(const c of state.charts){
+  const title=chartName(c);
+  if(c.collapsed)add(L('已折叠','Collapsed'),title);
+  if(c.hidden.length){
+   const hidden=new Set(c.hidden);
+   const names=seriesPaths(selectedSeries(c)).filter(s=>hidden.has(s.curveId))
+    .map(s=>seriesName(s)+(s.showPathLabel?' · '+s.pathLabel:''));
+   for(const s of names)add(L('已隐藏','Hidden'),title+' · '+s);
+   if(hidden.size>names.length)add(L('其他条件下隐藏','Hidden in other views'),title+' × '+(hidden.size-names.length));
+  }
+  for(const o of overlays.filter(o=>o.chart===c.id)){
+   const target=model.byElement.get(o.series)||model.bySpecies.get(o.series)||model.byState.get(o.series);
+   const name=target?.key?label(target.key):target?.name;
+   const axes=o.run?[...o.xColumns.keys()].map(withUnit):[];
+   const count=o.run?o.run.points.length:[...o.coords.values()].reduce((n,a)=>n+a.length,0);
+   const amount=(o.run?L('第 '+o.cycle+' 轮','Round '+o.cycle)+' · ':'')+count+L(' 点',count===1?' point':' points');
+   const info=[title,o.title,name,amount,axes.length?'X · '+axes.join(', '):''];
+   add(o.run?L('比较模拟','Comparison'):L('实测数据','Measurements'),info.filter(Boolean).join(' · '));
+  }
+ }
+ const list=$('workspace-inventory');
+ list.hidden=!items.length;
+ list.innerHTML=items.map(([group,text])=>'<li><strong>'+esc(group)+'</strong><span>'+esc(text)+'</span></li>').join('');
+}
+
 function renderWorkspaceScope(){
  if(!$('save-workspace'))return;
  const scope=workspaceScope(),count=state?chartOverlays().length:0;
- const detail=workspaceScopeDetail(scope)+(count?L(' 工作区会保留全部叠加数据，包括当前隐藏的曲线和实测点。可在图设置中清除。',' Includes all overlays, even hidden ones. Remove them in Figure settings before sharing if needed.'):'');
+ const detail=workspaceScopeDetail(scope)+(count?L(' 可在“图设置”中清除叠加数据。',' Clear overlays in Figure settings before sharing if needed.'):'');
  const label=workspaceScopeLabel(scope)+(count?L(' · 含叠加数据',' · Includes overlays'):'');
  $('save-workspace').innerHTML='<span>'+L('保存工作区','Save workspace')+'</span><small id="workspace-range">'+esc(label)+'</small>';
  $('save-workspace').title=detail;$('save-workspace').setAttribute('aria-label',L('保存工作区，','Save workspace, ')+label);
@@ -396,7 +436,7 @@ function buildShell(){
  <details class="axis-settings" id="axis-options"><summary>${L('横轴设置','Axis options')}</summary><div class="row wrap">
  <label class="row note" title="${L('从左到右的刻度方向；不改变条件播放顺序','Tick direction from left to right; independent of condition playback')}">${L('方向','Direction')} <select id="x-direction" aria-label="${L('横轴刻度方向（从左到右）','X-axis direction (left to right)')}">${option('asc',L('小 → 大','Low → High'))}${option('desc',L('大 → 小','High → Low'))}</select></label><label class="row note">${L('刻度','Scale')} <select id="x-scale" aria-label="${L('横轴刻度','X-axis scale')}">${option('linear',L('线性','Linear'))}${option('log',L('对数','Log'))}</select></label>${button('zoom-near',L('放大附近','Zoom nearby'),'small quiet')}${button('reset-zoom',L('全程','Full path'),'small')}</div></details>
  <div class="row between wrap" id="condition-tools"><label class="row note">${L('展示','Show')} <select id="plot-scope" aria-label="${L('绘图采样范围','Samples shown in plots')}"></select></label><div id="fixed-controls" class="row wrap"></div>${button('pin-path',L('＋ 叠加此条件','＋ Pin condition'),'small')}</div><div id="path-pins" class="path-pins"></div></section>
- <section class="chart-scroll" id="chart-scroll"><div class="chart-toolbar row between wrap"><div class="row">${button('add-chart',L('＋ 添加图','＋ Add figure'),'small')}<button id="add-measurements" class="small quiet" hidden>${L('添加实测数据','Add measurements')}</button><button id="compare-runs" class="small quiet" hidden>${L('比较模拟','Compare runs')}</button><select id="chart-layout" aria-label="${L('图布局','Figure layout')}">${option('stack',L('上下排列','Stacked'))}${option('two',L('并排比较','Side by side'))}</select></div><div class="row wrap"><button id="export-csv" class="small" title="${L('导出此图数据 CSV','Export figure data CSV')}">${L('导出 CSV','Export CSV')}</button></div></div><div id="plots" class="figures"></div></section>
+ <section class="chart-scroll" id="chart-scroll"><div class="chart-toolbar row between wrap"><div class="row">${button('add-chart',L('＋ 添加图','＋ Add figure'),'small')}<button id="add-measurements" class="small quiet" hidden>${L('添加实测数据','Add measurements')}</button><button id="compare-runs" class="small quiet" hidden>${L('比较模拟','Compare runs')}</button><select id="chart-layout" aria-label="${L('图布局','Figure layout')}">${option('stack',L('上下排列','Stacked'))}${option('two',L('并排比较','Side by side'))}</select></div><div class="row wrap"><label class="csv-option" hidden><input type="checkbox" id="csv-hidden" autocomplete="off"><span id="csv-hidden-label"></span></label><button id="export-csv" class="small" title="${L('导出此图数据 CSV','Export figure data CSV')}">${L('导出 CSV','Export CSV')}</button></div></div><div id="plots" class="figures"></div></section>
  <section class="scrubber"><div class="scan-head"><label class="row">${L('连续浏览','Browse across')} <select id="browse-axis" aria-label="${L('连续浏览的条件维度','Condition dimension to browse')}"></select></label><span id="browse-position" class="scan-value"></span></div><div class="scan-track">${button('previous-condition','↑','icon')}<input id="browse-slider" type="range" min="0" max="0" value="0" aria-label="${L('条件或轮次进度条','Condition or cycle slider')}">${button('next-condition','↓','icon')}</div><div class="scan-tools">${button('play','▶ '+L('播放条件','Play conditions'),'small')}<select id="direction" aria-label="${L('播放方向','Playback direction')}">${option(1,L('正向','Forward'))}${option(-1,L('反向','Reverse'))}</select><select id="speed" aria-label="${L('播放速度','Playback speed')}">${option(1200,L('慢速 · 1.2秒','Slow · 1.2 s'))}${option(600,L('中速 · 0.6秒','Medium · 0.6 s'))}${option(250,L('快速 · 0.25秒','Fast · 0.25 s'))}</select><label class="row note"><input id="loop" type="checkbox">${L('循环','Loop')}</label><span id="browse-count" class="note"></span></div><div class="point-track"><span class="note">${L('图内位置','Point cursor')}</span>${button('previous-point','←','small')}<input id="point-slider" type="range" min="0" max="0" value="0" aria-label="${L('图内采样点','Sample point in the plot')}">${button('next-point','→','small')}<span id="position-label" class="number"></span><span id="position-index" class="note"></span></div><div class="key-hint">${L('↑ ↓ 切换上方浏览维度 · ← → 移动图内点 · 空格播放 / 暂停','↑ ↓ switch browse conditions · ← → move point cursor · Space play / pause')}</div></section></main>
  <aside class="inspector"><div id="point-mode" class="label"></div><div id="point-heading" class="point-heading">—</div><div id="coordinates" class="coordinates"></div><div id="reference-label" class="note" style="margin-top:7px"></div><div id="inspector-chart" class="label" style="margin-top:15px"></div><div id="values"></div>
  <section id="element-distribution" hidden>
@@ -412,7 +452,7 @@ function buildShell(){
   <div class="row wrap">${button('bookmark-point','☆ '+L('收藏','Bookmark'),'small quiet')}${button('set-reference',L('设为参考点','Set reference'),'small')}${button('clear-reference',L('清除','Clear'),'small quiet')}</div><div id="bookmarks"></div>
  </details><details id="locator-details" class="locator"><summary>${L('定位变化','Find changes')}</summary><select id="change-series" aria-label="${L('定位变化的曲线','Series to scan')}"></select><select id="change-method" aria-label="${L('变化方式','Change measure')}">${option('absolute',L('相邻绝对变化 |Δy|','Absolute change |Δy|'))}${option('ratio',L('相邻倍数变化（仅正值）','Fold change (positive only)'))}${option('threshold',L('穿越指定阈值','Threshold crossing'))}</select><label id="threshold-wrap" class="row" style="margin-top:7px"><span class="note">${L('阈值','Threshold')}</span><input id="threshold" type="number" step="any"></label><select id="change-scope" aria-label="${L('变化搜索范围','Search scope')}">${option('path',L('当前条件','Current condition'))}${option('all',L('当前情景的全部条件','All conditions in this scenario'))}</select><div id="change-results"></div></details><details id="all-values-details"><summary>${L('当前点全部指标','All fields at this point')}</summary><div id="all-state-values"></div></details></aside></div>
  <dialog id="import-dialog"><div class="row between"><h2>${L('打开一组结果','Open a result set')}</h2><button class="close-dialog quiet">×</button></div><p class="muted">${L('选择同一次运行的状态汇总和物种表；水相与矿物表可以一起选入。也可打开本工具的 JSON 或已保存的 HTML 工作区。','Select the state summary and species tables from one run. Aqueous and mineral tables can be combined. Explorer JSON and previously saved HTML workspaces are also supported.')}</p><label class="block" for="result-files">CSV / CSV.GZ + metadata.json · ${L('可多选','multiple files')}</label><input id="result-files" type="file" accept=".csv,.gz,.json,.html,.htm" multiple><details><summary>${L('自定义表结构','Custom table structure')}</summary><label class="block" for="custom-keys">${L('匹配列列名，逗号分隔；留空自动识别','Join columns, comma-separated; blank for automatic discovery')}</label><input id="custom-keys" style="width:100%"><label class="block" for="custom-dimensions">${L('额外数值条件列，逗号分隔','Additional numeric condition columns, comma-separated')}</label><input id="custom-dimensions" style="width:100%"></details><p id="import-status" class="note"></p><div class="dialog-footer"><button class="close-dialog">${L('取消','Cancel')}</button>${button('import-confirm',L('读取结果','Load results'),'primary')}</div></dialog>
- <dialog id="save-dialog"><div class="row between"><h2>${L('保存单文件工作区','Save a single-file workspace')}</h2><button class="close-dialog quiet">×</button></div><p class="muted">${L('包括全部导入数据、所有图、语言、书签和位置；分享此文件也会分享全部数据。下载为新文件，不覆盖原始结果。','Includes all imported data, all figures, language, bookmarks and position. Downloads a new file; original results are not overwritten.')}</p><p id="workspace-range-detail" class="note"></p><label class="block" for="workspace-filename">${L('文件名','Filename')}</label><input id="workspace-filename" style="width:100%" value="Workspace for Reaktoro.html"><div class="dialog-footer"><button class="close-dialog">${L('取消','Cancel')}</button>${button('save-confirm',L('下载 HTML','Download HTML'),'primary')}</div></dialog>
+ <dialog id="save-dialog" aria-labelledby="save-title" aria-describedby="save-summary workspace-range-detail"><div class="row between"><h2 id="save-title">${L('保存单文件工作区','Save a single-file workspace')}</h2><button class="close-dialog quiet">×</button></div><p id="save-summary">${L('此文件包含全部已载入的结果和图表。未选中或隐藏的数据也会一并保存。','This file includes all loaded results and figures, even data you have hidden or deselected.')}</p><p id="workspace-range-detail" class="note"></p><ul id="workspace-inventory" hidden></ul><label class="block" for="workspace-filename">${L('文件名','Filename')}</label><input id="workspace-filename" style="width:100%" value="Workspace for Reaktoro.html"><div class="dialog-footer"><button class="close-dialog">${L('取消','Cancel')}</button>${button('save-confirm',L('下载 HTML','Download HTML'),'primary')}</div></dialog>
  <dialog id="source-dialog"><div class="row between"><h2>${L('数据来源','Data source')}</h2><button class="close-dialog quiet">${L('关闭','Close')}</button></div><div id="source-info"></div></dialog>
  <dialog id="rename-dialog"><div class="row between"><h2>${L('图标题','Figure title')}</h2><button class="close-dialog quiet">×</button></div><label class="block" for="figure-title-input">${L('留空使用自动编号','Leave blank for automatic numbering')}</label><input id="figure-title-input" maxlength="250" style="width:100%"><div class="dialog-footer">${button('rename-confirm',L('应用','Apply'),'primary')}</div></dialog>
  <dialog id="help-dialog"><div class="row between"><h2>${L('使用说明','Quick guide')}</h2><button class="close-dialog quiet">${L('关闭','Close')}</button></div><div id="help-content"></div></dialog>`;
@@ -574,7 +614,7 @@ function renderLibrary(){
  $('select-matches').disabled=!items.length;$('clear-selection').disabled=!selected.length;
  $('library-list').innerHTML=items.length?items.map(s=>`<label class="choice ${selected.includes(s.id)?'selected':''}"><input type="checkbox" data-select="${esc(s.id)}" ${selected.includes(s.id)?'checked':''}><span class="choice-text"><span class="choice-name">${esc(c.tab==='states'?label(s.key):s.name)}</span><span class="choice-sub">${esc(c.tab==='species'?phaseLabel(s.phase):c.tab==='elements'&&['H','O'].includes(s.name)&&model.elements[0]?.axisMeasures.includes('molal')?L('含溶剂','Includes solvent'):(s.unit||''))}${c.tab==='species'&&unavailableMeasure(s,c.measure)?' · '+L('此指标仅用于水相','aqueous-only quantity'):''}</span></span></label>`).join(''):`<div class="empty" style="padding:22px 8px">${L('没有匹配项','No matches')}</div>`;
 }
-function selectChart(id){if(state.activeChart===id)return;const viewport=captureViewport();stop();cancelPointer();state.activeChart=id;state.changeSeries='';state.changePage=0;renderLibrary();document.querySelectorAll('.figure').forEach(e=>e.classList.toggle('active',e.dataset.figure===id));renderLocator();updatePoint();restoreViewport(viewport);}
+function selectChart(id){if(state.activeChart===id)return;const viewport=captureViewport();stop();cancelPointer();state.activeChart=id;state.changeSeries='';state.changePage=0;renderLibrary();document.querySelectorAll('.figure').forEach(e=>e.classList.toggle('active',e.dataset.figure===id));renderLocator();updateCsvScope();updatePoint();restoreViewport(viewport);}
 function addChart(duplicate=false){stop();const c=duplicate?copy(chart()):newChart();if(duplicate){c.id='chart-'+(++chartSerial);c.title=chart().title;c.copySuffix=!!c.title;overlays=overlays.concat(overlays.filter(o=>o.chart===chart().id).map(o=>({...o,id:String(++overlayId),chart:c.id})));}state.charts.push(c);state.activeChart=c.id;state.changeSeries='';state.changePage=0;render(false);document.querySelector(`[data-figure="${c.id}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'});}
 
 // Each custom figure can hold a multi-species lane plus separately scaled state
@@ -664,7 +704,7 @@ function renderPlots(){
  if(state.xScale==='log'&&state.zoom?.some(v=>v<=0))state.zoom=null;
  const viewport=captureViewport();clearCurveHover();
  plotSpecs=[];$('reset-zoom').disabled=!state.zoom;$('zoom-near').disabled=slice.length<3;$('plots').classList.toggle('two',state.layout==='two');
- $('plots').innerHTML=state.charts.map(c=>`<article class="figure ${state.activeChart===c.id?'active':''}" data-figure="${c.id}"><header class="figure-head"><button class="figure-title" data-edit-chart="${c.id}" title="${L('选择此图进行编辑','Select this figure to edit')}">${esc(chartName(c))}</button><button class="quiet small" data-export-figure="${c.id}" title="${L('导出含标题、图例、条件的矢量图','Export vector figure with title, legend and conditions')}">SVG</button><button class="quiet small" data-collapse="${c.id}" aria-label="${c.collapsed?L('展开图','Expand figure'):L('收起图','Collapse figure')}">${c.collapsed?'▸':'▾'}</button></header><div class="figure-body ${c.collapsed?'hide':''}"><details class="figure-settings"><summary>${L('图设置','Figure settings')}</summary><div class="row wrap"><label class="row">${L('图内布局','Series layout')}<select data-display-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('图内呈现方式','Display mode'))}">${option('overlay',L('同图叠加 · 原值多轴','Overlay · raw values / axes'),c.displayMode)}${option('separate',L('分行显示','Separate lanes'),c.displayMode)}</select></label><label class="row">${L('纵轴尺度','Y-axis scale')}<select data-range-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('纵轴尺度策略','Y-range policy'))}">${option('context',L('基准尺度 · 保留数值背景','Context scale · retain magnitude'),c.rangeMode)}${option('detail',L('局部放大 · 查看细微变化','Detail scale · inspect small changes'),c.rangeMode)}</select></label><label class="row">${L('数据呈现','Marks')}<select data-mark-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('数据呈现','Marks'))}">${option('auto',L('自动 · 性质关系用散点','Auto · scatter for properties'),c.markMode)}${option('scatter',L('散点 · 每点一组 X/Y','Scatter · paired X/Y'),c.markMode)}${option('path',L('按采样顺序连线','Connect in sample sequence'),c.markMode)}</select></label><label class="row">${L('高度','Height')}<select data-size="${c.id}">${option('compact',L('紧凑','Compact'),c.size)}${option('normal',L('常规','Normal'),c.size)}${option('large',L('加大','Large'),c.size)}</select></label><label class="row">${L('纵轴范围','Y range')}<select data-scope="${c.id}">${option('path',L('当前视野','Visible data'),c.scaleScope)}${option('global',L('当前情景全部条件','All scenario conditions'),c.scaleScope)}</select></label><button class="quiet small" data-rename="${c.id}">${L('改名','Rename')}</button><button class="quiet small" data-duplicate="${c.id}">${L('复制','Copy')}</button><button class="small" data-reorder="${c.id}" data-delta="-1" ${state.charts[0]===c?'disabled':''}>↑</button><button class="small" data-reorder="${c.id}" data-delta="1" ${state.charts.at(-1)===c?'disabled':''}>↓</button><button class="small quiet" data-delete-chart="${c.id}">${L('删除此图','Delete figure')}</button>${overlays.some(o=>o.chart===c.id)?'<button class="small quiet" data-clear-overlays="'+c.id+'">'+L('清除此图所有叠加数据','Clear all overlays in this figure')+'</button>':''}</div></details><div class="lanes"></div><div class="figure-context">${esc(scatterChart(c)?L('散点：每点的 X 与 Y 来自同一次计算。','Scatter: each X/Y pair is one saved calculation.'):L('沿采样顺序连线，不跨条件连接。','Connected in sample order, separately for each condition.'))} ${shownPointIds().length} ${L('个采样点','samples')} · ${state.plotScope==='all'?L('全部已载入条件；上下键切当前轮次，左右键沿当前路径','All loaded conditions; ↑ ↓ select a round, ← → follow its path'):esc(pathName())}${metricAxis()?' · '+esc(L('顺序：','Sequence: ')+label(pathAxis())):''}</div></div></article>`).join('');
+ $('plots').innerHTML=state.charts.map(c=>`<article class="figure ${state.activeChart===c.id?'active':''}" data-figure="${c.id}"><header class="figure-head"><button class="figure-title" data-edit-chart="${c.id}" title="${L('选择此图进行编辑','Select this figure to edit')}">${esc(chartName(c))}</button><button class="quiet small" data-export-figure="${c.id}" title="${L('导出含标题、图例、条件的矢量图','Export vector figure with title, legend and conditions')}">SVG</button><button class="quiet small" data-collapse="${c.id}" aria-label="${c.collapsed?L('展开图','Expand figure'):L('收起图','Collapse figure')}">${c.collapsed?'▸':'▾'}</button></header><div class="figure-body ${c.collapsed?'hide':''}"><details class="figure-settings"><summary>${L('图设置','Figure settings')}</summary><div class="row wrap"><label class="row">${L('图内布局','Series layout')}<select data-display-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('图内呈现方式','Display mode'))}">${option('overlay',L('同图叠加 · 原值多轴','Overlay · raw values / axes'),c.displayMode)}${option('separate',L('分行显示','Separate lanes'),c.displayMode)}</select></label><label class="row">${L('纵轴尺度','Y-axis scale')}<select data-range-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('纵轴尺度策略','Y-range policy'))}">${option('context',L('基准尺度 · 保留数值背景','Context scale · retain magnitude'),c.rangeMode)}${option('detail',L('局部放大 · 查看细微变化','Detail scale · inspect small changes'),c.rangeMode)}</select></label><label class="row">${L('数据呈现','Marks')}<select data-mark-mode="${c.id}" aria-label="${esc(chartName(c)+' · '+L('数据呈现','Marks'))}">${option('auto',L('自动 · 性质关系用散点','Auto · scatter for properties'),c.markMode)}${option('scatter',L('散点 · 每点一组 X/Y','Scatter · paired X/Y'),c.markMode)}${option('path',L('按采样顺序连线','Connect in sample sequence'),c.markMode)}</select></label><label class="row">${L('高度','Height')}<select data-size="${c.id}">${option('compact',L('紧凑','Compact'),c.size)}${option('normal',L('常规','Normal'),c.size)}${option('large',L('加大','Large'),c.size)}</select></label><label class="row">${L('纵轴范围','Y range')}<select data-scope="${c.id}">${option('path',L('当前视野','Visible data'),c.scaleScope)}${option('global',L('当前情景全部条件','All scenario conditions'),c.scaleScope)}</select></label><button class="quiet small" data-rename="${c.id}">${L('改名','Rename')}</button><button class="quiet small" data-duplicate="${c.id}">${L('复制','Copy')}</button><button class="small" data-reorder="${c.id}" data-delta="-1" ${state.charts[0]===c?'disabled':''}>↑</button><button class="small" data-reorder="${c.id}" data-delta="1" ${state.charts.at(-1)===c?'disabled':''}>↓</button><button class="small quiet" data-delete-chart="${c.id}">${L('删除此图','Delete figure')}</button>${overlays.some(o=>o.chart===c.id)?'<button class="small quiet" data-clear-overlays="'+c.id+'">'+L('清除此图所有叠加数据','Clear all overlays in this figure')+'</button>':''}</div></details><div class="lanes"></div><div class="figure-context">${esc(scatterChart(c)?L('散点：每点的 X 与 Y 来自同一次计算。','Scatter: each X/Y pair is one saved calculation.'):L('沿采样顺序连线，不跨条件连接。','Connected in sample order, separately for each condition.'))} <span class="sample-count">${shownPointIds().length} ${L('个采样点','samples')}</span> · ${state.plotScope==='all'?L('全部已载入条件；上下键切当前轮次，左右键沿当前路径','All loaded conditions; ↑ ↓ select a round, ← → follow its path'):esc(pathName())}${metricAxis()?' · '+esc(L('顺序：','Sequence: ')+label(pathAxis())):''}</div></div></article>`).join('');
  for(const c of state.charts){const article=document.querySelector(`[data-figure="${c.id}"]`),target=article.querySelector('.lanes'),series=selectedSeries(c);if(c.collapsed)continue;
   if(!series.length){target.innerHTML=`<div class="empty"><svg class="onboard-art" viewBox="0 0 180 70" aria-hidden="true"><path d="M3 61H177M3 61V5" fill="none" stroke="#d5dfe6"/><path d="M8 47L35 44L62 38L89 13L116 21L143 24L173 19" fill="none" stroke="#3376b9" stroke-width="2"/><path d="M8 17L35 21L62 28L89 36L116 38L143 47L173 48" fill="none" stroke="#c77943" stroke-width="2" stroke-dasharray="5 3"/></svg><h2>${L('选择纵轴','Choose a Y quantity')}</h2><p>${L('在左侧勾选要绘制的量。','Choose quantities in the left panel to plot them.')}</p></div>`;continue;}
   const groups=[],ss=series.filter(s=>s.kind==='species'),els=series.filter(s=>s.kind==='element'),st=series.filter(s=>s.kind==='state');
@@ -676,7 +716,13 @@ function renderPlots(){
   const quantityNote=unavailable.length?`<div class="plot-note quantity-note">${esc(unavailable.map(s=>s.name).join('、'))} · ${L('质量摩尔浓度仅用于水相；固相与气相请查看已输出的物质的量或活度。','Molality applies to aqueous species; use the recorded amount or activity for solids and gases.')}${alternative?` <button class="small" data-use-measure="${c.id}" data-measure="${esc(alternative)}">${L('改看','Show')} ${esc(withUnit(alternative))}</button>`:''}</div>`:'';
   const W=Math.max(290,article.clientWidth-2),lanes=c.displayMode==='overlay'&&groups.length>1?[{id:'overlay',title:L('同图叠加','Overlaid quantities'),series,axes:groups}]:groups;
   target.innerHTML=quantityNote+lanes.map(g=>drawLane(c,g,W,lanes.length)).join('');
+  if(c.hidden.length){
+   const visible=new Set(figurePaths(c).filter(s=>!c.hidden.includes(s.curveId)).map(s=>s.indices));
+   const shown=[...visible].reduce((n,indices)=>n+indices.length,0);
+   article.querySelector('.sample-count').textContent=shown+' / '+shownPointIds().length+L(' 个采样点',' samples');
+  }
  }
+ updateCsvScope();
  restoreViewport(viewport);
 }
 // Session-only comparisons are keyed by physical position, never by sorted row or X value.
@@ -838,13 +884,17 @@ function runCoordinate(o){
  const column=o.xColumns.get(state.axis);
  return column?(_,i)=>column[i]:null;
 }
-function curveOnAxis(o,c,series,rounds){
- return o.run&&o.chart===c.id&&rounds.has(o.cycle)&&series.some(s=>s.id===o.series&&s.key===o.metric);
+function measurementKey(i){
+ const p=model.points[i];
+ return roundOf(i)+':'+(p.step??p.step_index);
 }
-function overlayValues(c,series,visible,inView,log,xlo,xhi){
+function matchesOverlay(o,c,paths){
+ return o.chart===c.id&&paths.some(p=>p.id===o.series&&p.key===o.metric&&
+  p.indices.some(i=>o.run?roundOf(i)===o.cycle:o.coords.has(measurementKey(i))));
+}
+function overlayValues(c,series,visible,inView,log,xlo,xhi,rangeIds){
  const rounds=new Set(shownPointIds().map(roundOf));
- return overlays.filter(o=>o.chart===c.id&&series.some(s=>s.id===o.series&&s.key===o.metric)
-   &&(o.run?runCoordinate(o)&&rounds.has(o.cycle):!overlayNeedsX())).map((o,_,list)=>{
+ return overlays.filter(o=>matchesOverlay(o,c,visible)&&(o.run?runCoordinate(o):!overlayNeedsX())).map((o,_,list)=>{
   const path=series.find(s=>s.id===o.series),samples=[];
   let text=(o.title||L('实测','Measured'))+' · '+seriesName(path);
   const color=displayColor(runPalette[(Number(o.id)-1)%runPalette.length]);
@@ -864,11 +914,11 @@ function overlayValues(c,series,visible,inView,log,xlo,xhi){
    }
    return {...o,text,color,samples,points,values,excluded};
   }
-  const lookup=i=>{const p=model.points[i];return o.coords.get((p.pass??p.cycle)+':'+(p.step??p.step_index));};
+  const lookup=i=>o.coords.get(measurementKey(i));
   for(const s of visible)if(s.id===o.series)for(const i of s.indices)if(inView(i)){
    for(const r of lookup(i)||[]){if(log&&r.value<=0){excluded++;continue;}samples.push({i,x:xValue(i),...r});}
   }
-  const values=c.scaleScope==='global'&&visible.some(s=>s.id===o.series)?rowsInFacet.flatMap(i=>(lookup(i)||[]).map(r=>r.value)):samples.map(p=>p.value);
+  const values=c.scaleScope==='global'?rangeIds(o.series).flatMap(i=>(lookup(i)||[]).map(r=>r.value)):samples.map(p=>p.value);
   return {...o,text,color,samples,values,excluded};
  });
 }
@@ -896,6 +946,10 @@ function overlayNote(axes){
 }
 function drawLane(c,g,containerWidth,count){
  const gi=plotSpecs.length,groups=g.axes||[g],multi=groups.length>1;
+ const pathsByAxis=groups.map(a=>{
+  const paths=seriesPaths(a.series);
+  return {paths,visible:paths.filter(s=>!c.hidden.includes(s.curveId))};
+ });
  // Additional raw quantities get additional, explicitly labelled axes.
  // Keep a usable plot width; narrow cards scroll instead of crushing labels.
  const Lft=70,R=multi?Math.max(1,groups.length-1)*76+8:18;
@@ -911,7 +965,7 @@ function drawLane(c,g,containerWidth,count){
  const rounds=new Set(ids.map(roundOf));
  let lo=Infinity,hi=-Infinity;
  for(const x of xValues){lo=Math.min(lo,x);hi=Math.max(hi,x);}
- for(const o of overlays)if(curveOnAxis(o,c,g.series,rounds)){
+ for(const o of overlays)if(o.run&&pathsByAxis.some(a=>matchesOverlay(o,c,a.visible))){
   const coordinate=runCoordinate(o);if(!coordinate)continue;
   for(const [i,sample] of o.run.points.entries()){
    const x=coordinate(sample,i);
@@ -930,10 +984,20 @@ function drawLane(c,g,containerWidth,count){
  const reversed=state.xDirection==='desc';
  const xp=x=>Lft+(reversed?1-frac(xLog?Math.log10(x):x,txlo,txhi):frac(xLog?Math.log10(x):x,txlo,txhi))*(W-Lft-R),inView=i=>{const x=xValue(i);return drawableX(i)&&x>=xlo&&x<=xhi;};
  const axes=groups.map((a,j)=>{
-  const log=c.scales[a.id]==='log',paths=seriesPaths(a.series),visible=paths.filter(s=>!c.hidden.includes(s.curveId));
+  const log=c.scales[a.id]==='log',{paths,visible}=pathsByAxis[j];
   const rawVisible=visible.flatMap(s=>s.indices.filter(inView).map(i=>s.values[i]));
-  const rangeValues=c.scaleScope==='global'?a.series.filter(s=>visible.some(p=>p.id===s.id)).flatMap(s=>rowsInFacet.map(i=>s.values[i])):rawVisible;
-  const observations=overlayValues(c,a.series,visible,inView,log,xlo,xhi);
+  // Shared scales include other conditions, except paths explicitly hidden in this figure.
+  const omitted=new Map();
+  if(c.scaleScope==='global'&&paths.length!==visible.length){
+   for(const p of paths)if(c.hidden.includes(p.curveId)){
+    if(!omitted.has(p.id))omitted.set(p.id,new Set());
+    const skip=omitted.get(p.id);
+    for(const i of p.indices)skip.add(i);
+   }
+  }
+  const rangeIds=id=>omitted.has(id)?rowsInFacet.filter(i=>!omitted.get(id).has(i)):rowsInFacet;
+  const rangeValues=c.scaleScope==='global'?a.series.filter(s=>visible.some(p=>p.id===s.id)).flatMap(s=>rangeIds(s.id).map(i=>s.values[i])):rawVisible;
+  const observations=overlayValues(c,a.series,visible,inView,log,xlo,xhi,rangeIds);
   const yd=yDomain(observations.length?[...rangeValues,...observations.flatMap(o=>o.values)]:rangeValues,log,c.rangeMode),yp=v=>H-B-frac(log?Math.log10(v):v,yd[0],yd[1])*(H-T-B);
   const axis={...a,axisId:a.id,index:j,tag:multi?'Y'+(j+1):'',log,yd,yp,color:a.series.length===1?a.series[0].color:'#687b87',paths,visible,rawVisible,observations};
   paths.forEach(s=>{s.axis=axis;s.coords=new Map();});return axis;
@@ -1043,7 +1107,6 @@ function updatePoint(){
  if(p&&!drawableX(id))$('values').insertAdjacentHTML('afterbegin',`<p class="warning">${finite(x)?L('当前点的横轴值不大于 0，不能显示在对数轴上。','This sample’s X value is not positive and cannot appear on a log axis.'):L('当前点缺少横轴数值，因此未绘制；仍可沿采样顺序查看其他指标。','This sample has no X value and is not drawn; its other values remain available in sample order.')}</p>`);
  if(p&&!model.valid[id])$('values').insertAdjacentHTML('afterbegin',`<p class="warning">${L('此点带有求解失败标记，不参与绘图或变化筛选。','This sample is marked as a solver failure and is excluded from plots and change scans.')}</p>`);
  renderDistributions(id);
- $('export-csv').disabled=!series.length;
  if($('all-values-details').open)renderAllValues();
  for(const spec of plotSpecs){const overlay=document.querySelector(`svg[data-gi="${spec.gi}"] .focus-overlay`);if(!overlay)continue;let content='';
   if(p&&drawableX(id)){const onPath=q=>q&&[...fixedKeys(),...model.facets].every(k=>same(q[k],p[k]));
@@ -1240,45 +1303,91 @@ function render(reconfigure=true){if(model&&renderDiagram())return;const viewpor
 
 // File import is transactional: an invalid import never replaces the working data.
 function toast(message,undo=null){clearTimeout(toastTimer);undoAction=undo;$('toast').innerHTML=`<span>${esc(message)}</span>${undo?`<button id="undo">${L('撤销','Undo')}</button>`:''}`;$('toast').classList.remove('hide');toastTimer=setTimeout(()=>{$('toast').classList.add('hide');undoAction=null;},undo?15000:5500);}
-function showDialog(id){endHeldNavigation();stop();cancelPointer();if(model)updatePoint();$(id).showModal();}
+function showDialog(id){if(id==='save-dialog')reviewWorkspace();endHeldNavigation();stop();cancelPointer();if(model)updatePoint();$(id).showModal();}
 function safeName(name,ext){name=String(name).trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,180)||'Result Explorer';return name.toLowerCase().endsWith('.'+ext)?name:name+'.'+ext;}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function csvCell(v){let s=String(v??'');if(typeof v==='string'&&/^[=+@\-\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;}
+// Reuse the exact path keys from the legend. A single quantity can be hidden
+// in one round and visible in the next, even in the same CSV column.
+function figurePaths(c){
+ return plotSpecs.filter(spec=>spec.chartId===c.id).flatMap(spec=>spec.paths);
+}
+function csvSelection(c,includeHidden){
+ const series=selectedSeries(c),paths=figurePaths(c);
+ const allowed=new Map(),selected=new Set();
+ for(const p of paths){
+  if(!includeHidden&&c.hidden.includes(p.curveId))continue;
+  selected.add(p.id);
+  let group=allowed.get(p.indices);
+  if(!group){group=new Set();allowed.set(p.indices,group);}
+  group.add(p.id);
+ }
+ const at=new Map();
+ for(const {indices} of shownPaths()){
+  const group=allowed.get(indices);
+  if(group)for(const i of indices)at.set(i,group);
+ }
+ return {ss:series.filter(s=>selected.has(s.id)),at,ids:[...at.keys()]};
+}
+function updateCsvScope(reset=true){
+ const c=chart(),opt=$('csv-hidden'),button=$('export-csv');
+ const paths=figurePaths(c);
+ const hidden=paths.filter(p=>c.hidden.includes(p.curveId)).length;
+ if(reset||!hidden)opt.checked=false;
+ opt.parentElement.hidden=!hidden;
+ $('csv-hidden-label').textContent=L('含隐藏曲线','Include hidden')+' ('+hidden+')';
+ button.disabled=!paths.length||(!opt.checked&&hidden===paths.length);
+ button.title=opt.checked?L('导出全部已选曲线和关联的叠加数据','Export all selected curves and their overlays'):
+  L('仅导出图例中可见的曲线和关联数据。保留当前条件下的全部采样点和横轴值。','Export visible curves and their overlays, with X values and all samples for the displayed conditions.');
+}
 async function exportCSV(){
- const c=chart(),ss=selectedSeries(),axis=model.byAxis.get(state.axis);
+ const c=chart(),axis=model.byAxis.get(state.axis),includeHidden=$('csv-hidden').checked;
+ updateCsvScope();
+ if(c.collapsed)return;
+ const {ss,at,ids}=csvSelection(c,includeHidden);
+ if(!ss.length||!ids.length)return;
  const savedCoordinates=new Set([...ss.filter(s=>s.kind==='state').map(s=>s.key),...(!axis?.species&&!axis?.element?[axis?.key]:[])]);
  const keys=unique([...model.facets,...model.dims,model.rowAxis]).filter(k=>!savedCoordinates.has(k));
- const item=axis?.species||axis?.element,xExtra=axis&&!ss.some(s=>item?s.id===item.id&&s.key===axis.key:s.id===axis.id);
+ const item=axis?.species||axis?.element;
+ const isX=s=>item?s.id===item.id&&s.key===axis.key:!!axis&&s.id===axis.id;
+ const xExtra=axis&&!ss.some(isX);
  const elementHeader=(name,key)=>`${name} [element] / ${key} (${elementUnit(key)})`;
  const header=[...keys,...(xExtra?[axis.element?elementHeader(axis.element.name,axis.key):axis.species?`${axis.species.name} [${axis.species.phase}] / ${axis.key}`:axis.key]:[]),...ss.map(s=>s.kind==='element'?elementHeader(s.name,s.key):s.kind==='species'?`${s.name} [${s.phase}] / ${s.key}`:s.key)];
- const rows=shownPointIds().map(id=>[...keys.map(k=>model.points[id][k]),...(xExtra?[finite(xValue(id))?xValue(id):'']:[]),...ss.map(s=>finite(s.values[id])?s.values[id]:'')]);
- // Preserve the ordinary wide CSV, adding separate source rows for independent samples.
- const ids=shownPointIds(),rounds=new Set(ids.map(roundOf));
- const extra=overlays.filter(o=>o.chart===c.id&&ss.some(s=>s.id===o.series&&s.key===o.metric)
-   &&(o.run?runCoordinate(o)&&rounds.has(o.cycle):!overlayNeedsX()));
+ const isCoordinate=s=>s.kind==='state'&&model.coordinateAxes.includes(s.key);
+ const rows=ids.map(id=>[...keys.map(k=>model.points[id][k]),...(xExtra?[finite(xValue(id))?xValue(id):'']:[]),
+  ...ss.map(s=>isCoordinate(s)?model.points[id][s.key]:(at.get(id).has(s.id)||isX(s))&&finite(s.values[id])?s.values[id]:'')]);
+ // Do not add source names, IDs or even source columns for excluded overlays.
+ const extra=[];
+ for(const o of overlays){
+  if(o.chart!==c.id)continue;
+  const target=ss.findIndex(s=>s.id===o.series&&s.key===o.metric);
+  if(target<0)continue;
+  if(o.run){
+   const coordinate=runCoordinate(o);
+   if(!coordinate||!ids.some(i=>roundOf(i)===o.cycle&&at.get(i).has(o.series)))continue;
+   for(const [i,p] of o.run.points.entries())if(p)extra.push({o,target,p,round:o.cycle,x:coordinate(p,i),sample:p});
+  }else if(!overlayNeedsX()){
+   for(const i of ids){
+    if(!at.get(i).has(o.series))continue;
+    const p=model.points[i],round=roundOf(i);
+    for(const sample of o.coords.get(measurementKey(i))||[])extra.push({o,target,p,round,x:xValue(i),sample});
+   }
+  }
+ }
  if(extra.length){
   header.push('source_type','source_name','comparison_id','source_round','source_step','source_temperature_c','source_pressure_bar','x_quantity','x_value','x_unit','controlled');
   const context=(kind,name,runId,round,p,x,controlled)=>[kind,name,runId,round,p.step??p.step_index,p.temperature_c,p.pressure_bar,state.axis,finite(x)?x:'',unit(state.axis),controlled];
   ids.forEach((id,j)=>rows[j].push(...context('baseline',rawPayload.name,'',roundOf(id),model.points[id],xValue(id),'')));
-  for(const o of extra){
-   const target=ss.findIndex(s=>s.id===o.series&&s.key===o.metric);
-   function append(round,p,x,sample){
-    const coordinate=k=>k==='pass'||k==='cycle'?round:k==='step'||k==='step_index'?p.step??p.step_index:k==='temperature_c'||k==='pressure_bar'?p[k]:'';
-    rows.push([...keys.map(coordinate),...(xExtra?[finite(x)?x:'']:[]),...ss.map((s,j)=>j===target?sample.value:''),
-     ...context(o.run?'comparison':'measurement',o.title,o.run?.id,round,p,x,sample.controlled)]);
-   }
-   if(o.run){
-    const coordinate=runCoordinate(o);
-    for(const [i,p] of o.run.points.entries())if(p)append(o.cycle,p,coordinate(p,i),p);
-   }else for(const i of ids){
-    const p=model.points[i],round=roundOf(i);
-    for(const sample of o.coords.get(round+':'+(p.step??p.step_index))||[])append(round,p,xValue(i),sample);
-   }
+  for(const {o,target,p,round,x,sample} of extra){
+   const coordinate=k=>k==='pass'||k==='cycle'?round:k==='step'||k==='step_index'?p.step??p.step_index:k==='temperature_c'||k==='pressure_bar'?p[k]:'';
+   rows.push([...keys.map(coordinate),...(xExtra?[finite(x)?x:'']:[]),...ss.map((s,j)=>j===target?sample.value:isCoordinate(s)?coordinate(s.key):isX(s)&&finite(x)?x:''),
+    ...context(o.run?'comparison':'measurement',o.title,o.run?.id,round,p,x,sample.controlled)]);
   }
  }
  const saved=await download(new Blob(['\uFEFF'+[header,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),safeName(chartName(c),'csv'));if(saved===false)return;
- toast(extra.length?L('已按来源分别导出当前范围的采样点和叠加数据。','Samples and overlays exported as separate rows by source.'):L('已导出当前展示范围的全部采样点，包含横轴及图例隐藏的已选量。','Exported all samples in the shown conditions, including X values and selected quantities hidden in the legend.'));
+ toast(includeHidden?L('已导出全部已选曲线，包括隐藏项。','Exported all selected curves, including hidden ones.'):L('已导出可见曲线的全部采样点。','Exported all samples for the visible curves.'));
 }
+
 function svgText(text,x,y,width,font=12,color='#233340'){
  const max=Math.max(8,Math.floor(width/(font*.62))),lines=[];let current='',size=0;for(const ch of String(text)){const w=ch.charCodeAt(0)>255?1.7:1;if(size+w>max&&current){lines.push(current);current='';size=0;}current+=ch;size+=w;}if(current)lines.push(current);
  return {height:Math.max(1,lines.length)*(font+5),svg:lines.map((line,i)=>`<text x="${x}" y="${y+i*(font+5)}" font-family="Arial, sans-serif" font-size="${font}" fill="${color}">${esc(line)}</text>`).join('')};
@@ -1323,11 +1432,11 @@ async function readFiles(files){
 }
 async function encodePayload(payload){const text=JSON.stringify(payload);if(!globalThis.CompressionStream)return {encoding:'json',text};const compressed=new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let binary='';for(let i=0;i<compressed.length;i+=32768)binary+=String.fromCharCode(...compressed.subarray(i,i+32768));return {encoding:'gzip-base64',text:btoa(binary)};}
 async function saveWorkspace(){
- stop();const b=$('save-confirm');b.disabled=true;b.textContent=L('打包中…','Packing…');
+ stop();const b=$('save-confirm');const title=b.textContent;b.disabled=true;b.textContent=L('打包中…','Packing…');
  try{state.language=language;const scope=workspaceScope(),view={...copy(state),overlays:savedOverlays()},filename=safeName($('workspace-filename').value,'html'),encoded=await encodePayload({...rawPayload,metadata:{...(object(rawPayload.metadata)?rawPayload.metadata:{}),workspace_scope:scope},view}),clone=document.documentElement.cloneNode(true),node=clone.querySelector('#payload');
   node.dataset.encoding=encoded.encoding;node.textContent=encoded.text.replace(/</g,'\\u003c');clone.querySelector('#app').innerHTML='';clone.querySelector('#loading').classList.remove('hide');clone.querySelector('#toast').innerHTML='';clone.querySelector('#toast').classList.add('hide');clone.querySelector('#curve-tooltip').innerHTML='';clone.querySelector('#curve-tooltip').classList.add('hide');
   const saved=await download(new Blob(['<!doctype html>\n'+clone.outerHTML],{type:'text/html;charset=utf-8'}),filename);if(saved===false)return;$('save-dialog').close();toast(L('已保存工作区：','Saved workspace: ')+workspaceScopeLabel(scope)+(view.overlays.length?L('，包含比较曲线和实测点。',' · Includes comparison curves and measurements.'):L('；包含全部载入数据和图表设置。','; includes all loaded data and figure settings.')));
- }catch(e){toast(L('保存失败：','Save failed: ')+e.message);}finally{b.disabled=false;b.textContent=L('下载 HTML','Download HTML');}
+ }catch(e){toast(L('保存失败：','Save failed: ')+e.message);}finally{b.disabled=false;b.textContent=title;}
 }
 function showSource(){
  const meta=object(rawPayload.metadata)?rawPayload.metadata:{},db=object(meta.database)?meta.database:{},config=object(meta.config)?meta.config:{};
@@ -1376,12 +1485,17 @@ with output.open("x", encoding="utf-8") as handle:
     json.dump(payload, handle, ensure_ascii=False, allow_nan=False)
 print(output.resolve())`;
 function showHelp(){
- $('help-content').innerHTML=`<p>${L('① <strong>添加图</strong>　每张图可单独选择 species、元素和性质。点击图内任意位置即可选中；在该图的“图设置”中选择叠加或分行。叠加时每个量使用独立且标明单位的纵轴。','① <strong>Add figures:</strong> choose species, elements and properties separately for each figure. Click anywhere in a figure to select it. Choose overlay or separate lanes in that figure’s settings; overlays give every quantity its own labelled axis.')}</p><p>${L('<strong>横轴与采样顺序</strong>　可用溶液性质、元素或 species 数值作为横轴。“采样顺序”决定每条曲线包含哪些采样点。横纵轴始终配对同一个状态点，按采样顺序连线，允许回折和相同横轴值。此时图内播放与 Δ 都按该采样顺序，不会把重复值合并。<br><strong>横轴方向：</strong>在“横轴设置”中选择“小 → 大”或“大 → 小”，所有图的曲线、刻度与悬停随之改变显示方向，不改变数据、当前点或纵轴范围。使用温度、压力等条件横轴时，左右键与细进度条也按屏幕方向移动，Δ 比较相邻较小横轴值；使用数值横轴时，采样顺序保持不变。指定参考点后，Δ 改为与该点比较。条件播放顺序独立设置。方向会保存在工作区中，并用于 SVG 导出。','<strong>X quantities and sample order</strong>　Choose a solution property, element or species quantity on X. Sample sequence determines the points in each series. X and Y always share a state identity; lines follow sample order, retaining turns and duplicate X values. Point playback and Δ follow that sequence without merging repeated values.<br><strong>X-axis direction:</strong> choose Low → High or High → Low under Axis options. Every figure, tick and hover lookup follows the display direction without changing raw data, the selected sample or Y ranges. With a condition coordinate on X, left/right arrows and the point slider follow screen direction, and Δ compares the adjacent lower-X sample. With a measured quantity on X, sample navigation keeps the chosen sequence. An explicit reference overrides the Δ baseline. Condition playback has its own direction. Workspace saving and SVG export retain the direction.')}</p><p>${L('② <strong>连续浏览：</strong>底部选择温度、压力或轮次等维度，拖进度条或按 ↑ ↓ 切换整组条件。播放同样切换该维度；可反向、调速、循环。没有其他维度时，才退回“图内采样点”。','② <strong>Browse conditions:</strong> choose a dimension at the bottom, such as temperature, pressure or cycle. The main slider, ↑ ↓ and playback change that condition across every figure. Set direction, speed and looping. A single-path dataset falls back to “Sample point”.')}</p><p>${L('③ <strong>图内查看：</strong>悬停曲线显示物种、原始数值、条件和对应纵轴；重叠曲线会列出多个候选。图例悬停可单独高亮。单击图内固定采样点；← → 或细进度条移动采样点。切换条件时，条件横轴保持最近的横轴位置；数值横轴保持最近的采样顺序位置。','③ <strong>Inspect samples:</strong> hover near a curve to identify its species, raw value, condition and axis. Nearby overlapping curves are listed together. Hover a legend entry to highlight its curve. Click selects a sample. Use ← → or the smaller cursor slider. Changing conditions preserves the nearest X position for coordinate axes, or the nearest position in the chosen sample sequence for measured X quantities.')}</p><p>${L('④ <strong>比较：</strong>“叠加此条件”保留当前条件的曲线，再切换其他条件。图例可逐条隐藏。“图设置”可调高度、纵轴范围、顺序或删除；每张图可复制，宽窗口可并排。','④ <strong>Compare:</strong> pin a condition before switching to another. Click legend entries to hide individual curves. Figure settings control height, Y-range scope, order and deletion. Copy figures, or use side-by-side layout on wide windows.')}</p><p>${L('⑤ <strong>定位：</strong>右侧针对正在编辑的图寻找绝对变化、正值倍数变化或阈值区间，可扫描当前情景所有条件。结果可翻页，单击后全部图同步跳转。参考点与书签可以跨条件。收藏后按钮变为实心星号，并更新书签列表；再次点击取消。','⑤ <strong>Locate:</strong> scan a series from the active figure for absolute changes, positive fold changes or threshold crossings, optionally across all conditions in the scenario. Page through matches and click to move every figure together. References and bookmarks can span conditions. A saved point has a filled star and appears in the bookmark list; click again to remove it.')}</p><p>${L('⑥ <strong>保存：</strong>保存工作区下载一份包含当前载入数据、图、语言与位置的 HTML；保存按钮标明点数范围，未载入的轮次或点段不包含在内。原文件不变，刷新未保存的页面会丢失界面修改。SVG 包含标题、图例、条件和当前视野；CSV 输出此图当前条件的所有原始采样点。','⑥ <strong>Save:</strong> download one HTML with all currently loaded data, figures, language and position. The save button shows coverage; unloaded rounds or pages are not included. Originals stay unchanged; reloading without saving loses UI changes. SVG includes title, legend, conditions and the visible view. CSV contains all raw samples at this figure’s current condition.')}</p><hr class="section-separator"><h3>${L('尺度与叠加','Scales and overlays')}</h3><p class="note">${L('默认基准尺度：线性轴包含零，对数轴至少显示一个数量级，并在当前情景内跨条件统一。细小变化不会被自动铺满整个图；需要放大时在该图的“图设置”中选择“局部放大”，图上会明确提示。图设置可改为当前视野范围。多轴叠加便于对照变化位置，但各轴刻度独立，不能依据曲线高度或交点比较不同量的绝对数值。','Default context scale: linear axes include zero, log axes show at least one decade, and ranges stay consistent across conditions in the scenario. Small changes are not automatically expanded to fill the plot. Choose Detail scale explicitly when needed; the chart labels this magnification. Figure settings can limit the range to visible data. Multi-axis overlays align locations, but independent scales mean heights and crossings cannot compare absolute values across quantities.')}</p><h3>${L('数据与限制','Data and limits')}</h3><p class="note">${L('自动识别表中的 species、数值列和常用条件维度；不内置任何体系或元素预设。未知单位保留字段原名。自定义条件可在导入时填写。状态表没有 species 列；物种表必须含 species 和足以唯一匹配状态的匹配列。标识字符串（如 001）保持原义。','Species, numeric columns and common condition dimensions are discovered from the tables; no chemistry or element presets. Unknown units keep the raw field name. Specify custom dimensions at import. The summary has no species column. Species tables need species and join keys that uniquely identify each state. String identifiers such as 001 remain distinct.')}</p><p class="note">${L('保留双精度原值；缺失值与对数非正值不连线。相同情景的横轴采样点并集用于识别缺口；不规则路径可能显示断线，建议用步骤或记录顺序。求解失败标记 false / 0 会被排除；未导出的失败点无法恢复。全部为空、且未知含义的列不会被猜作数值列。','Double-precision values are preserved. Missing or log-incompatible values break lines. The union of sampled X values in a scenario identifies gaps; irregular paths may show breaks, so use steps or record order. Samples marked failed (false / 0) are excluded; unexported failures cannot be recovered. Unknown all-empty columns are not guessed to be numeric.')}</p><p class="note">${L('绝对变化不除以步长；倍数变化只用于正值。变化排名是导航辅助，不代表科学显著性或精确相界。本工具不检验原模型、不调用求解器、不自动监控 Notebook。重算后重新打开导出的结果。大规模数据受浏览器内存与绘图数量限制。','Absolute changes are not divided by step size; fold changes require positive values. Rankings aid navigation, not scientific significance or exact phase boundaries. This tool does not validate the model, call a solver, or watch a notebook. Reopen exported results after a new run. Large datasets are limited by browser memory and figure count.')}</p><details><summary>${L('Notebook 接入：不需要额外 Python 模块','Notebook integration: no extra Python module')}</summary><p class="note">${L('已有 CSV 时直接打开，无需运行下面代码。如需从内存中的 DataFrame 导出，修改变量名后运行，再用“打开结果”选择 JSON。此代码不调用 Reaktoro；文件存在时会停止以防覆盖。','Open existing CSV files directly. To export in-memory DataFrames, adapt the variable names below, run it and open the JSON using Open results. It does not call Reaktoro and refuses to overwrite existing files.')}</p><pre id="notebook-code">${esc(notebookCode)}</pre><button id="copy-notebook" class="small">${L('复制代码','Copy code')}</button></details><p class="note">Result Explorer for Reaktoro 2.2 · ${L('单文件 · 离线 · 本地只读 · 中文 / English','Single file · offline · local read-only · 中文 / English')}</p>`;showDialog('help-dialog');
+ $('help-content').innerHTML=`<p>${L('① <strong>添加图</strong>　每张图可单独选择 species、元素和性质。点击图内任意位置即可选中；在该图的“图设置”中选择叠加或分行。叠加时每个量使用独立且标明单位的纵轴。','① <strong>Add figures:</strong> choose species, elements and properties separately for each figure. Click anywhere in a figure to select it. Choose overlay or separate lanes in that figure’s settings; overlays give every quantity its own labelled axis.')}</p><p>${L('<strong>横轴与采样顺序</strong>　可用溶液性质、元素或 species 数值作为横轴。“采样顺序”决定每条曲线包含哪些采样点。横纵轴始终配对同一个状态点，按采样顺序连线，允许回折和相同横轴值。此时图内播放与 Δ 都按该采样顺序，不会把重复值合并。<br><strong>横轴方向：</strong>在“横轴设置”中选择“小 → 大”或“大 → 小”，所有图的曲线、刻度与悬停随之改变显示方向，不改变数据、当前点或纵轴范围。使用温度、压力等条件横轴时，左右键与细进度条也按屏幕方向移动，Δ 比较相邻较小横轴值；使用数值横轴时，采样顺序保持不变。指定参考点后，Δ 改为与该点比较。条件播放顺序独立设置。方向会保存在工作区中，并用于 SVG 导出。','<strong>X quantities and sample order</strong>　Choose a solution property, element or species quantity on X. Sample sequence determines the points in each series. X and Y always share a state identity; lines follow sample order, retaining turns and duplicate X values. Point playback and Δ follow that sequence without merging repeated values.<br><strong>X-axis direction:</strong> choose Low → High or High → Low under Axis options. Every figure, tick and hover lookup follows the display direction without changing raw data, the selected sample or Y ranges. With a condition coordinate on X, left/right arrows and the point slider follow screen direction, and Δ compares the adjacent lower-X sample. With a measured quantity on X, sample navigation keeps the chosen sequence. An explicit reference overrides the Δ baseline. Condition playback has its own direction. Workspace saving and SVG export retain the direction.')}</p><p>${L('② <strong>连续浏览：</strong>底部选择温度、压力或轮次等维度，拖进度条或按 ↑ ↓ 切换整组条件。播放同样切换该维度；可反向、调速、循环。没有其他维度时，才退回“图内采样点”。','② <strong>Browse conditions:</strong> choose a dimension at the bottom, such as temperature, pressure or cycle. The main slider, ↑ ↓ and playback change that condition across every figure. Set direction, speed and looping. A single-path dataset falls back to “Sample point”.')}</p><p>${L('③ <strong>图内查看：</strong>悬停曲线显示物种、原始数值、条件和对应纵轴；重叠曲线会列出多个候选。图例悬停可单独高亮。单击图内固定采样点；← → 或细进度条移动采样点。切换条件时，条件横轴保持最近的横轴位置；数值横轴保持最近的采样顺序位置。','③ <strong>Inspect samples:</strong> hover near a curve to identify its species, raw value, condition and axis. Nearby overlapping curves are listed together. Hover a legend entry to highlight its curve. Click selects a sample. Use ← → or the smaller cursor slider. Changing conditions preserves the nearest X position for coordinate axes, or the nearest position in the chosen sample sequence for measured X quantities.')}</p><p>${L('④ <strong>比较：</strong>“叠加此条件”保留当前条件的曲线，再切换其他条件。图例可逐条隐藏。“图设置”可调高度、纵轴范围、顺序或删除；每张图可复制，宽窗口可并排。','④ <strong>Compare:</strong> pin a condition before switching to another. Click legend entries to hide individual curves. Figure settings control height, Y-range scope, order and deletion. Copy figures, or use side-by-side layout on wide windows.')}</p><p>${L('⑤ <strong>定位：</strong>右侧针对正在编辑的图寻找绝对变化、正值倍数变化或阈值区间，可扫描当前情景所有条件。结果可翻页，单击后全部图同步跳转。参考点与书签可以跨条件。收藏后按钮变为实心星号，并更新书签列表；再次点击取消。','⑤ <strong>Locate:</strong> scan a series from the active figure for absolute changes, positive fold changes or threshold crossings, optionally across all conditions in the scenario. Page through matches and click to move every figure together. References and bookmarks can span conditions. A saved point has a filled star and appears in the bookmark list; click again to remove it.')}</p><p>${L('⑥ <strong>保存：</strong>保存工作区下载一份包含当前载入数据、图、语言与位置的 HTML；保存按钮标明点数范围，未载入的轮次或点段不包含在内。原文件不变，刷新未保存的页面会丢失界面修改。SVG 包含标题、图例、条件和当前视野；CSV 默认导出当前条件下可见曲线的全部原始采样点，缩放不裁剪数据。勾选“含隐藏曲线”可在本次导出时一并包含隐藏曲线和关联数据。','⑥ <strong>Save:</strong> download one HTML with all currently loaded data, figures, language and position. The save button shows coverage; unloaded rounds or pages are not included. Originals stay unchanged; reloading without saving loses UI changes. SVG includes title, legend, conditions and the visible view. CSV includes every sample on visible curves for the displayed conditions, regardless of zoom. Select “Include hidden” to include hidden curves and related overlays for one export.')}</p><hr class="section-separator"><h3>${L('尺度与叠加','Scales and overlays')}</h3><p class="note">${L('默认基准尺度：线性轴包含零，对数轴至少显示一个数量级，并在当前情景内跨条件统一。细小变化不会被自动铺满整个图；需要放大时在该图的“图设置”中选择“局部放大”，图上会明确提示。图设置可改为当前视野范围。多轴叠加便于对照变化位置，但各轴刻度独立，不能依据曲线高度或交点比较不同量的绝对数值。','Default context scale: linear axes include zero, log axes show at least one decade, and ranges stay consistent across conditions in the scenario. Small changes are not automatically expanded to fill the plot. Choose Detail scale explicitly when needed; the chart labels this magnification. Figure settings can limit the range to visible data. Multi-axis overlays align locations, but independent scales mean heights and crossings cannot compare absolute values across quantities.')}</p><h3>${L('数据与限制','Data and limits')}</h3><p class="note">${L('自动识别表中的 species、数值列和常用条件维度；不内置任何体系或元素预设。未知单位保留字段原名。自定义条件可在导入时填写。状态表没有 species 列；物种表必须含 species 和足以唯一匹配状态的匹配列。标识字符串（如 001）保持原义。','Species, numeric columns and common condition dimensions are discovered from the tables; no chemistry or element presets. Unknown units keep the raw field name. Specify custom dimensions at import. The summary has no species column. Species tables need species and join keys that uniquely identify each state. String identifiers such as 001 remain distinct.')}</p><p class="note">${L('保留双精度原值；缺失值与对数非正值不连线。相同情景的横轴采样点并集用于识别缺口；不规则路径可能显示断线，建议用步骤或记录顺序。求解失败标记 false / 0 会被排除；未导出的失败点无法恢复。全部为空、且未知含义的列不会被猜作数值列。','Double-precision values are preserved. Missing or log-incompatible values break lines. The union of sampled X values in a scenario identifies gaps; irregular paths may show breaks, so use steps or record order. Samples marked failed (false / 0) are excluded; unexported failures cannot be recovered. Unknown all-empty columns are not guessed to be numeric.')}</p><p class="note">${L('绝对变化不除以步长；倍数变化只用于正值。变化排名是导航辅助，不代表科学显著性或精确相界。本工具不检验原模型、不调用求解器、不自动监控 Notebook。重算后重新打开导出的结果。大规模数据受浏览器内存与绘图数量限制。','Absolute changes are not divided by step size; fold changes require positive values. Rankings aid navigation, not scientific significance or exact phase boundaries. This tool does not validate the model, call a solver, or watch a notebook. Reopen exported results after a new run. Large datasets are limited by browser memory and figure count.')}</p><details><summary>${L('Notebook 接入：不需要额外 Python 模块','Notebook integration: no extra Python module')}</summary><p class="note">${L('已有 CSV 时直接打开，无需运行下面代码。如需从内存中的 DataFrame 导出，修改变量名后运行，再用“打开结果”选择 JSON。此代码不调用 Reaktoro；文件存在时会停止以防覆盖。','Open existing CSV files directly. To export in-memory DataFrames, adapt the variable names below, run it and open the JSON using Open results. It does not call Reaktoro and refuses to overwrite existing files.')}</p><pre id="notebook-code">${esc(notebookCode)}</pre><button id="copy-notebook" class="small">${L('复制代码','Copy code')}</button></details><p class="note">Result Explorer for Reaktoro 2.2 · ${L('单文件 · 离线 · 本地只读 · 中文 / English','Single file · offline · local read-only · 中文 / English')}</p>`;showDialog('help-dialog');
 }
 
 // Delegated handlers survive language switches. Range keyboard behavior is
 // intercepted explicitly: ↑/↓ browse CONDITIONS, ←/→ move the POINT cursor.
 document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='s'){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(model&&!document.querySelector('dialog[open]')&&!$('save-confirm').disabled)$('save-workspace').click();
+  return;
+ }
  if(!model||document.querySelector('.workspace')?.hidden||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('[role="separator"]'))return;
  const tag=e.target.tagName,isRange=tag==='INPUT'&&e.target.type==='range';
  if((['INPUT','SELECT','TEXTAREA'].includes(tag)&&!isRange)||e.target.isContentEditable)return;
@@ -1415,6 +1529,7 @@ document.addEventListener('change',e=>{
  if(el.matches('[data-select]')){stop();const c=chart(),key=selectionKey(c);c[key]=el.checked?unique([...c[key],el.dataset.select]):c[key].filter(x=>x!==el.dataset.select);if(el.checked)c.hidden=c.hidden.filter(id=>!id.startsWith(el.dataset.select+'|'));state.changePage=0;render(false);return;}
  if(id==='inspector-element'){renderDistributions(activeId());return;}
  if(id==='active-chart'){selectChart(el.value);return;}
+ if(id==='csv-hidden'){stop();updateCsvScope(false);return;}
  if(id==='element-measure'){stop();chart().elementMeasure=el.value;state.changePage=0;render(false);return;}
  if(id==='measure'){stop();chart().measure=el.value;state.changePage=0;render(false);return;}
  if(el.matches('[data-mark-mode]')){const c=state.charts.find(c=>c.id===el.dataset.markMode);c.markMode=el.value;renderPlots();updatePoint();return;}
@@ -1497,7 +1612,7 @@ document.addEventListener('click',async e=>{
  if(el.dataset.removeBookmark!==undefined){state.bookmarks.splice(Number(el.dataset.removeBookmark),1);renderBookmarks();updatePoint();toast(L('已删除书签。','Bookmark deleted.'));return;}
  if(el.dataset.change!==undefined){const r=changeMatches[Number(el.dataset.change)];if(r){jumpTo(r.b);state.interval={a:r.a,b:r.b};updatePoint();}return;}
  if(id==='changes-prev'||id==='changes-next'){state.changePage+=id==='changes-next'?1:-1;renderLocator();return;}
- if(id==='export-csv'){stop();exportCSV();}
+ if(id==='export-csv'){stop();try{await exportCSV();}catch(error){toast(error.message);}}
 });
 function overlayHit(spec,px,py){
  let best=null,distance=7;

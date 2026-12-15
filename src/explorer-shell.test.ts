@@ -225,6 +225,135 @@ describe('adversarial result identity and missing-data boundaries',()=>{
  });
 });
 function select(w:any,id:string,value:string){const el=w.document.getElementById(id);el.value=value;el.dispatchEvent(new w.Event('change',{bubbles:true}));}
+async function saveCsv(test:ReturnType<typeof setup>){
+ const {w,parent,send}=test,requests=()=>parent.postMessage.mock.calls.filter(([m]:any)=>m.type==='download');
+ const next=requests().length;
+ w.document.getElementById('export-csv').click();
+ await vi.waitFor(()=>expect(requests().length).toBe(next+1));
+ const file=requests()[next][0];send({type:'download-result',id:file.id,ok:true});
+ const text=Buffer.from(file.data,'base64').toString();
+ return {...w.ResultExplorer.parseCSV(text),text};
+}
+
+describe('figure export scope',()=>{
+ it('removes hidden-only sources from the graph and SVG and keeps hidden extremes out of shared ranges',async()=>{
+  const {qa,w,parent}=setup(),doc=w.document,p=comparisonPayload(),chart=p.view.charts[0];
+  const base={chart:chart.id,series:chart.selectedSpecies[0],metric:chart.measure};
+  p.species_tables[0].rows.find(r=>r[0]===5&&r[1]==='Na+')![3]=20000;
+  qa.install({...p,view:{charts:[{...chart,scaleScope:'global'}],overlays:[
+   {...base,title:'Private instrument',coords:[['2:1',[{value:999999}]]]},
+   {...base,title:'Shared lab',coords:[['1:1',[{value:2}]],['2:2',[{value:44444}]]]}
+  ]}});
+  select(w,'plot-scope','all');
+  const toggle=()=>doc.querySelectorAll('[data-legend]')[1].click();
+  expect(qa.specs()[0].yd[1]).toBeGreaterThanOrEqual(999999);
+  toggle();
+  expect(doc.querySelector('.legend').textContent).not.toContain('Private instrument');
+  expect(doc.querySelector('.legend').textContent).toContain('Shared lab');
+  expect(qa.specs()[0].yd[1]).toBeLessThan(3);
+  doc.querySelector('[data-export-figure]').click();
+  await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
+  const file=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')![0];
+  const svg=Buffer.from(file.data,'base64').toString();
+  expect(svg).toContain('Shared lab');expect(svg).not.toContain('Private instrument');
+  await qa.receiveHost({type:'download-result',id:file.id,ok:true});
+  toggle();expect(qa.specs()[0].yd[1]).toBeGreaterThanOrEqual(999999);
+ });
+ it('keeps the path order across axes when the first series is hidden for round one',async()=>{
+  const test=setup(),{w,qa}=test,p=comparisonPayload();
+  qa.install({...p,view:{charts:[{...p.view.charts[0],selectedStates:['state:pH']}]}});
+  select(w,'plot-scope','all');
+  w.document.querySelector('[data-legend*="Na+"]').click();
+  const out=await saveCsv(test);
+  expect(out.rows.map((row:string[])=>row[out.columns.indexOf('cycle')])).toEqual(['1','1','1','1','2','2','2','2']);
+ });
+ it('excludes the hidden round only, including its measurements, independent samples and source names',async()=>{
+  const test=setup(),{qa,w}=test,doc=w.document,p=comparisonPayload();
+  const series=p.view.charts[0].selectedSpecies[0],base={chart:'chart-1',series,metric:'amount_mol'};
+  qa.install({...p,view:{...p.view,overlays:[
+   {...base,title:'Instrument',coords:[['1:2',[{value:98}]],['2:2',[{value:999999}]]]},
+   ...[1,2].map(cycle=>({...base,cycle,title:'Comparison '+cycle,run:{id:'run-'+cycle,points:[{step:1,temperature_c:45,pressure_bar:84,value:cycle+5}]}}))
+  ]}});
+  select(w,'x-axis','temperature_c');select(w,'plot-scope','all');
+  const include=doc.getElementById('csv-hidden');
+  expect(doc.querySelectorAll('[data-legend]')).toHaveLength(2);
+  doc.querySelectorAll('[data-legend]')[1].click();
+  const first=await saveCsv(test);
+  expect(first.text).not.toMatch(/999999|Comparison 2|run-2/);
+  expect(first.rows).toHaveLength(6);
+  expect(doc.querySelector('.sample-count').textContent).toContain('4 / 8');
+  expect(first.text).toContain('Comparison 1');
+  expect(doc.getElementById('plots').textContent).not.toContain('Comparison 2');
+  expect(include.checked).toBe(false);
+  include.click();
+  const all=await saveCsv(test);
+  expect(all.rows).toHaveLength(12);expect(all.text).toContain('999999');expect(all.text).toContain('run-2');
+  expect(include.checked).toBe(false);
+  expect((await saveCsv(test)).text).toBe(first.text);
+  include.click();select(w,'plot-scope','current');
+  expect(include.checked).toBe(false);expect(include.closest('label').hidden).toBe(true);
+ });
+ it('blanks cells for a hidden series on one path, removes whole hidden columns, and requires opt-in when all are off',async()=>{
+  const test=setup(),{w,qa}=test,doc=w.document,p=comparisonPayload();
+  p.view.charts[0].selectedSpecies.push('species:["aqueous","Ca+2"]');
+  qa.install(p);select(w,'plot-scope','all');
+  const hide=(series:string,i:number)=>[...doc.querySelectorAll('[data-legend]')].filter((b:any)=>b.dataset.legend.includes(series))[i].click();
+  hide('Ca+2',0);
+  const partial=await saveCsv(test),column=partial.columns.indexOf('Ca+2 [aqueous] / amount_mol');
+  expect(column).toBeGreaterThan(-1);
+  expect(partial.rows.map((row:string[])=>row[column])).toEqual(['','','','','14','15','16','17']);
+  hide('Ca+2',1);expect((await saveCsv(test)).text).not.toContain('Ca+2');
+  hide('Na+',0);hide('Na+',1);
+  expect(doc.getElementById('export-csv').disabled).toBe(true);
+  doc.getElementById('csv-hidden').click();expect((await saveCsv(test)).rows).toHaveLength(8);
+  expect(doc.getElementById('export-csv').disabled).toBe(true);
+ });
+ it('preserves temperature as a coordinate even when its Y series is partly hidden',async()=>{
+  const test=setup(),{w,qa}=test,p=comparisonPayload();
+  qa.install({...p,view:{charts:[{...p.view.charts[0],selectedStates:['state:temperature_c']}]}});
+  select(w,'x-axis','temperature_c');select(w,'plot-scope','all');
+  w.document.querySelector('[data-legend^="state:temperature_c|"]').click();
+  const out=await saveCsv(test);
+  expect(out.columns.filter((k:string)=>k==='temperature_c')).toHaveLength(1);
+  expect(out.rows.map((row:string[])=>row[out.columns.indexOf('temperature_c')])).toEqual(['25','35','45','55','25','35','45','55']);
+ });
+ it('keeps the X coordinate of a hidden Y without exporting its observations',async()=>{
+  const test=setup(),{w,qa}=test,doc=w.document;
+  qa.install({...payload,view:{charts:[{id:'chart-1',selectedStates:['state:pH','state:temperature_c']}],
+   overlays:[{chart:'chart-1',series:'state:pH',metric:'pH',title:'Private sample',coords:[['1:1',[{value:99}]]]}]}});
+  select(w,'x-axis','state:pH');doc.querySelector('[data-legend^="state:pH|"]').click();
+  const result=await saveCsv(test);
+  expect(result.text).not.toContain('Private sample');
+  expect(result.columns.filter((s:string)=>s==='pH')).toHaveLength(1);
+  expect(result.rows.map((r:string[])=>r[result.columns.indexOf('pH')])).toEqual(['7','6.8']);
+ });
+ it('reviews hidden data before a native save, with safe names, shortcut parity, cancel and language switching',async()=>{
+  const {w,qa,parent}=setup(),doc=w.document;
+  qa.install({...payload,view:{charts:[{id:'chart-1',selectedStates:['state:pH']}],
+   overlays:[{chart:'chart-1',series:'state:pH',metric:'pH',title:'Sample <img src=x>',coords:[['1:1',[{value:4}]]]}]}});
+  doc.querySelector('[data-legend]').click();
+  const dialog=()=>doc.getElementById('save-dialog');
+  doc.dispatchEvent(new w.KeyboardEvent('keydown',{key:'s',metaKey:true,bubbles:true}));
+  expect(dialog().open).toBe(true);expect(dialog().textContent).toMatch(/已隐藏.*pH/);
+  expect(dialog().textContent).toContain('Sample <img src=x>');expect(dialog().querySelector('img')).toBeNull();
+  await qa.receiveHost({type:'appearance',language:'en'});
+  expect(dialog().open).toBe(true);expect(dialog().textContent).toContain('Hidden');expect(dialog().textContent).toContain('Measurements');
+  expect(doc.getElementById('workspace-filename').hidden).toBe(true);
+  dialog().querySelector('.close-dialog').click();
+  await qa.receiveHost({type:'save-workspace'});
+  expect(dialog().open).toBe(true);expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(false);
+  doc.getElementById('save-confirm').click();
+  await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
+  const html=Buffer.from(parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')[0].data,'base64').toString();
+  const restored=setup(false,html);
+  await vi.waitFor(()=>expect(restored.qa.state()?.charts[0].hidden).toHaveLength(1));
+  restored.w.document.getElementById('save-workspace').click();
+  expect(restored.w.document.getElementById('save-dialog').textContent).toContain('Sample <img src=x>');
+  expect(restored.w.document.getElementById('workspace-filename').hidden).toBe(false);
+ });
+});
+
+
 describe('result X quantities',()=>{
  it('pairs pH with species at the same saved state and keeps reversals and repeated X values',()=>{
   const {w,qa}=setup();qa.install(comparisonPayload());select(w,'x-axis','state:pH');
@@ -734,6 +863,8 @@ describe('comparison plots with independent samples',()=>{
   select(w,'x-axis','state:water_mass_kg');expect(pairs()).toEqual([[1.2,1],[1.6,20]]);
   expect(doc.querySelectorAll('[data-remove-overlay]')).toHaveLength(1);
   doc.getElementById('save-workspace').click();
+  expect(doc.getElementById('save-dialog').open).toBe(true);
+  doc.getElementById('save-confirm').click();
   await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
   const request=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')[0],html=Buffer.from(request.data,'base64').toString();
   const restored=setup(false,html);
@@ -779,6 +910,8 @@ describe('comparison plots with independent samples',()=>{
   expect(qa.specs()[0].yd[1]).toBeGreaterThanOrEqual(20);
   expect(doc.querySelector('.legend img')).toBeNull();
   doc.getElementById('save-workspace').click();
+  expect(doc.getElementById('save-dialog').open).toBe(true);
+  doc.getElementById('save-confirm').click();
   await vi.waitFor(()=>expect(parent.postMessage.mock.calls.some(([m]:any)=>m.type==='download')).toBe(true));
   const message=parent.postMessage.mock.calls.find(([m]:any)=>m.type==='download')![0],html=Buffer.from(message.data,'base64').toString();
   const saved=await qa.readFiles([{name:'mixed.html',size:html.length,lastModified:0,text:async()=>html}]);

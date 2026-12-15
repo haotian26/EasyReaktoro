@@ -230,6 +230,7 @@ class RunComparison(unittest.TestCase):
         points.write_text("".join(json.dumps(row)+"\n" for row in rows))
         a, b = samples()
         self.assertTrue(a["different_tp"])
+        self.assertEqual(a["delta"], 2)
         self.assertIsNone(a["sensitivity"])
         self.assertEqual(b["sensitivity"], 2)
         doc["config"]["bootstrap"] = not doc["config"].get("bootstrap", False)

@@ -4,10 +4,10 @@
 
 ## 独立安装
 
-下载 [RTDB 读取器 0.7.3](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.1/easyreaktoro_rtdb-0.7.3-py3-none-any.whl)。打开下载目录，在已安装 Reaktoro 的 Python 环境中执行以下命令。
+下载 [RTDB 读取器 0.7.4](https://github.com/haotian26/EasyReaktoro/releases/download/v0.25.2/easyreaktoro_rtdb-0.7.4-py3-none-any.whl)。打开下载目录，在已安装 Reaktoro 的 Python 环境中执行以下命令。
 
 ```bash
-python -m pip install --no-index --no-deps easyreaktoro_rtdb-0.7.3-py3-none-any.whl
+python -m pip install --no-index --no-deps easyreaktoro_rtdb-0.7.4-py3-none-any.whl
 ```
 
 如果使用 Jupyter，请确认内核使用同一个 Python，安装后重启内核。独立读取器无需桌面应用或模拟 API。将下例中的 `study.rtdb` 换成实际文件路径。

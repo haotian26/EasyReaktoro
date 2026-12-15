@@ -1,6 +1,6 @@
 [package]
 name = "easyreaktoro"
-version = "0.25.1"
+version = "0.25.2"
 license = "MIT"
 description = "EasyReaktoro thermodynamic database workbench"
 authors = ["EasyReaktoro"]

@@ -159,7 +159,7 @@ it('keeps a new result pending when an older save finishes before the result sav
  });
  fireEvent.change(screen.getByLabelText('模拟名称'),{target:{value:'Pending result'}});
  let olderSave:Promise<void>;act(()=>{olderSave=flushHistory();});await waitFor(()=>expect(finishOld).toBeTruthy());
- handler=a=>a==='start'?{job_id:'pending-result',status:'running',completed:0,total:1,output_path:'/test/results/pending',message:'running'}:a==='validate'?{total:1}:{};
+ handler=a=>a==='start'||a==='status'?{job_id:'pending-result',status:'running',completed:0,total:1,output_path:'/test/results/pending',message:'running'}:a==='validate'?{total:1}:{};
  fireEvent.click(start());await screen.findByRole('button',{name:'打开已保存结果'});
  await act(async()=>{finishOld!();await olderSave!;});await screen.findByText(/计算已启动，结果会继续保存/);
  expect(currentHistory().config.name).toBe('Pending result');expect(currentHistory().last_result).toBeUndefined();
@@ -168,12 +168,20 @@ it('keeps a new result pending when an older save finishes before the result sav
 });
 it('enters results even if history fails after launch and retry retains the result association',async()=>{
  mocks.open.mockResolvedValue('/test/results');await selectWater();await act(flushHistory);
- handler=a=>a==='start'?{job_id:'launched',status:'running',completed:0,total:1,output_path:'/test/results/loaded',message:'running'}:a==='validate'?{total:1}:{};
+ handler=a=>a==='start'||a==='status'?{job_id:'launched',status:'running',completed:0,total:1,output_path:'/test/results/loaded',message:'running'}:a==='validate'?{total:1}:{};
  const original=mocks.invoke.getMockImplementation()!;let fail=true;
  mocks.invoke.mockImplementation((command,args)=>command==='simulation_history'&&args.payload.action==='write'&&fail?Promise.reject('磁盘不可写'):original(command,args));
  fireEvent.click(start());await screen.findByText(/计算已启动，结果会继续保存/);expect(screen.getByRole('button',{name:'打开已保存结果'})).toBeTruthy();expect(screen.getByRole('button',{name:'停止计算'})).toBeTruthy();
  await expect((window as any).__easyreaktoroFlushSimulation()).rejects.toBeTruthy();expect(currentHistory().last_result).toBeUndefined();
  fail=false;fireEvent.click(screen.getByRole('button',{name:'重试保存'}));await screen.findByText('模拟历史已保存。');expect(currentHistory().last_result).toBe('/test/results/loaded');
+});
+it('retains the result folder and explains an incomplete job status response',async()=>{
+ mocks.open.mockResolvedValue('/test/results');await selectWater();await act(flushHistory);
+ handler=a=>a==='start'?{job_id:'kept',status:'running',completed:0,total:1,output_path:'/test/results/saved-run',message:'running'}:a==='validate'?{total:1}:{};
+ fireEvent.click(start());
+ await screen.findByText('计算状态信息不完整，请重新打开已保存的结果。');
+ expect(document.querySelector('.sim-result-name')?.getAttribute('title')).toBe('/test/results/saved-run');
+ expect(currentHistory().last_result).toBe('/test/results/saved-run');
 });
 it('shows deletion failure inside the confirmation and preserves the history file',async()=>{
  await loaded();await act(flushHistory);const id=currentHistory().id;fireEvent.click(screen.getByRole('button',{name:'模拟历史'}));fireEvent.click(screen.getByRole('button',{name:'永久删除…'}));

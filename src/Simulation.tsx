@@ -117,7 +117,21 @@ export default function Simulation({requestNewSimulation,groups,summary,runtime,
   useEffect(()=>{
     if(!job || job.status!=='running')return;
     let disposed=false;let timer:ReturnType<typeof setTimeout>;
-    async function poll(){try{const next=await simulationCall<JobStatus>('status',{job_id:job!.job_id});if(disposed)return;setJob(next);if(next.status==='running')timer=setTimeout(poll,1200);}catch(e){if(!disposed)setJob(prev=>prev && {...prev,status:'interrupted',diagnostic:simulationError(e),message:tr("运行连接中断，可重新打开保存的结果文件夹", "The calculation connection was lost. You can reopen the saved result folder.")});}}
+    const jobId=job.job_id;
+    async function poll(){
+      try{
+        const next=await simulationCall<JobStatus>('status',{job_id:jobId});
+        if(disposed)return;
+        if(next?.job_id!==jobId||typeof next.output_path!=='string'||!next.output_path||
+           !['running','completed','failed','cancelled','interrupted'].includes(next.status)){
+          throw new Error(tr("计算状态信息不完整，请重新打开已保存的结果。","Incomplete calculation status. Reopen the saved results."));
+        }
+        setJob(next);
+        if(next.status==='running')timer=setTimeout(poll,1200);
+      }catch(e){
+        if(!disposed)setJob(prev=>prev?.job_id===jobId?{...prev,status:'interrupted',diagnostic:simulationError(e),message:tr("运行连接中断，可重新打开保存的结果文件夹", "The calculation connection was lost. You can reopen the saved result folder.")}:prev);
+      }
+    }
     timer=setTimeout(poll,400);return()=>{disposed=true;clearTimeout(timer);};
   },[job?.job_id,job?.status]);
   const patch=(changes:Partial<Config>)=>{setConfig(old=>({...old,...changes}));setError('');};

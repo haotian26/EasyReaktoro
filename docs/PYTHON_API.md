@@ -1,6 +1,6 @@
 # EasyReaktoro for Python and Jupyter
 
-Download the application or the Python wheel you need from [EasyReaktoro v0.25.1](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.25.1). The desktop app, simulation API and RTDB reader can each be used independently. Choose an existing environment with Reaktoro and NumPy. The reference environment is Python 3.12 and Reaktoro 2.13.0 on an Apple Silicon Mac. A database can pin a specific Reaktoro version. PyYAML is useful for native YAML comparisons. The wheels contain no databases, personal settings, Python interpreter or Reaktoro installation.
+Download the application or the Python wheel you need from [EasyReaktoro v0.25.2](https://github.com/haotian26/EasyReaktoro/releases/tag/v0.25.2). The desktop app, simulation API and RTDB reader can each be used independently. Choose an existing environment with Reaktoro and NumPy. The reference environment is Python 3.12 and Reaktoro 2.13.0 on an Apple Silicon Mac. A database can pin a specific Reaktoro version. PyYAML is useful for native YAML comparisons. The wheels contain no databases, personal settings, Python interpreter or Reaktoro installation.
 
 ## Choose an interface
 
@@ -14,12 +14,12 @@ From the directory containing the wheels, install just the package you need. Use
 
 ```bash
 # For simulations and the command line
-python -m pip install --no-index --no-deps easyreaktoro-0.7.3-py3-none-any.whl
+python -m pip install --no-index --no-deps easyreaktoro-0.7.4-py3-none-any.whl
 ```
 
 ```bash
 # For standalone RTDB reading
-python -m pip install --no-index --no-deps easyreaktoro_rtdb-0.7.3-py3-none-any.whl
+python -m pip install --no-index --no-deps easyreaktoro_rtdb-0.7.4-py3-none-any.whl
 ```
 
 For a read-only installation, add `--target "$HOME/easyreaktoro-packages"` to the chosen command and set `PYTHONPATH` to that directory for the process. The simulation API includes its own copy of the reader. For a direct reader example see [RTDB in Python](RTDB_PYTHON.md).

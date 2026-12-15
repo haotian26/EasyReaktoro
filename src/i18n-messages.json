@@ -1665,6 +1665,7 @@
     "已复制为独立模拟。": "Created an independent copy of the simulation.",
     "已新建模拟，之前的模拟保留在历史中。": "Created a new simulation. The previous simulation remains in history.",
     "模拟已恢复，但计算结果未能打开：": "The simulation was restored, but its results could not be opened: ",
+    "计算状态信息不完整，请重新打开已保存的结果。": "Incomplete calculation status. Reopen the saved results.",
     "运行连接中断，可重新打开保存的结果文件夹": "The calculation connection was lost. You can reopen the saved result folder.",
     "载入模拟设置": "Load simulation settings",
     "模拟设置": "Simulation settings",
